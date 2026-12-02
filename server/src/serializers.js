@@ -41,6 +41,27 @@ export function fieldOut(f) {
   };
 }
 
+/** Prisma @db.Date (UTC midnight) -> 'YYYY-MM-DD'. */
+export const dayOut = (d) => (d ? new Date(d).toISOString().slice(0, 10) : d);
+
+/** US-017 harvest. `enteredBy` + `onBehalf` show whether an officer recorded it for the farmer. */
+export function harvestOut(h) {
+  if (!h) return h;
+  return {
+    _id: h.id,
+    harvestDate: dayOut(h.harvestDate),
+    estimatedKg: num(h.estimatedKg),
+    notes: h.notes,
+    field: h.field ? { _id: h.field.id, code: h.field.code, division: h.field.division } : h.fieldId,
+    producer: h.field?.producer
+      ? { _id: h.field.producer.id, code: h.field.producer.code, fullName: h.field.producer.fullName }
+      : undefined,
+    enteredBy: h.enteredBy ? { _id: h.enteredBy.id, fullName: h.enteredBy.fullName } : h.enteredById,
+    onBehalf: h.field?.producer ? h.field.producer.userId !== h.enteredById : undefined,
+    createdAt: h.createdAt,
+  };
+}
+
 /** Producer with whatever relations were included (centre, org, registeredBy, verifiedBy). */
 export function producerOut(p) {
   if (!p) return p;

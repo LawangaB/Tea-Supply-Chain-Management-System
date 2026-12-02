@@ -68,10 +68,15 @@ Every error has the same shape:
 | GET | `/producers?q=&status=&type=&centre=&page=&limit=` | MGT, COL, FRM (own) | `q` searches code, name, NIC/reg. no. and phone. Returns `{ items, total, page, limit }` |
 | POST | `/producers` | MGT, COL | `{ type: SMALLHOLDER\|ESTATE\|ORG_MEMBER, fullName, nicOrRegNo, phone?, address?, centreId, orgId? (required for ORG_MEMBER), fields?: [{ division?, areaHa, variety?, gps?: {lat,lng} }] }` → `201`, status **PENDING**, code `PRD-NNNNN`, field codes `F-NNNNN-A…`. Non-estates need a valid NIC (`851234567V` / `198512345678`). Duplicate NIC → 409. |
 | GET | `/producers/:id` | MGT, COL, FRM (own) | Producer + `fields` + `collections: { count, totalNetKg, lastCollectedAt }` |
-| POST | `/producers/:id/verify` | MGT | → `VERIFIED` (409 if it's already verified) |
-| POST | `/producers/:id/reject` | MGT | `{ reason }`. Only from PENDING → `REJECTED` |
+| POST | `/producers/:id/verify` | MGT | US-015: only from PENDING → `VERIFIED` (409 if already verified or rejected). Status change and `PRODUCER_VERIFIED` audit entry are one transaction; of two simultaneous decisions exactly one succeeds, the other gets 409. |
+| POST | `/producers/:id/reject` | MGT | `{ reason }` (3–300 chars). Only from PENDING → `REJECTED`; the reason is returned as `rejectionReason` on the producer, so officers see it. Audited as `PRODUCER_REJECTED` with the reason. |
 | GET | `/producers/:id/fields` | MGT, COL, FRM (own) | `{ items, total }` |
-| POST | `/producers/:id/fields` | MGT, COL | `{ division?, areaHa, variety?, gps? }` (area rounded to 3 dp) |
+| POST | `/producers/:id/fields` | MGT, COL, FRM (own) | `{ division?, areaHa, variety?, gps? }` (area rounded to 3 dp). Rejected producer → 409. |
+| GET | `/fields?q=&producerId=&status=ACTIVE\|INACTIVE&page=&limit=` | MGT, COL, FRM (own) | US-016 field search: `q` matches field code, division, variety, producer code/name. FRM only ever gets their own fields. `{ items: [field + producer: { _id, code, fullName }], total, page, limit }` |
+| GET | `/fields/:id` | MGT, COL, FRM (own) | One field + producer. Another farmer's field → 403. |
+| PATCH | `/fields/:id` | MGT, FRM (own) | US-016 edit: any of `{ division?, areaHa?, variety?, gps?: {lat,lng}\|null, status?: ACTIVE\|INACTIVE }`. `gps: null` clears the location; fields are deactivated, never deleted. COL can view but not edit (403). Audited as `FIELD_UPDATED` / `FIELD_DEACTIVATED` / `FIELD_REACTIVATED`. |
+| GET | `/harvests?producerId=&fieldId=&from=YYYY-MM-DD&to=YYYY-MM-DD&page=&limit=` | MGT, COL, FRM (own) | US-017: newest first. `{ items: [{ _id, harvestDate: 'YYYY-MM-DD', estimatedKg, notes, field: { _id, code, division }, producer: { _id, code, fullName }, enteredBy: { _id, fullName }, onBehalf, createdAt }], total, page, limit, totalEstimatedKg }`. FRM only gets harvests on their own fields. |
+| POST | `/harvests` | FRM (own fields), COL | US-017: `{ fieldId, harvestDate: 'YYYY-MM-DD', estimatedKg, notes? }` → `201`. `estimatedKg` > 0 and ≤ 100000 (rounded to 3 dp; negative → 400 on `estimatedKg`). Date at most 30 days ahead / 365 days back (Sri Lanka time). Field must be ACTIVE; rejected producer → 409; another farmer's field → 403. `enteredBy` is the signed-in user, `onBehalf` is true when an officer recorded it. Audited as `HARVEST_RECORDED`. |
 
 ### Collections – US-020/021/022 (ESPTSCMS-20, -83, -84)
 | Method | Path | Who | Notes |
