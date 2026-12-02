@@ -5,7 +5,7 @@ import { prisma } from '../config/db.js';
  * Audit failures outside a transaction are logged but never break the request.
  * The audit_log table is append-only (a database trigger refuses UPDATE and DELETE).
  */
-export async function audit({ req, user, action, entityType, entityId, oldValue, newValue, reason, tx }) {
+export async function audit({ req, user, action, entityType, entityId, oldValue, newValue, reason, category, tx }) {
   const data = {
     userId: user ?? req?.user?.id ?? null,
     action,
@@ -15,6 +15,7 @@ export async function audit({ req, user, action, entityType, entityId, oldValue,
     newValue: newValue ?? undefined,
     reason: reason ?? null,
     ip: req?.ip ?? null,
+    ...(category ? { category } : {}), // BUSINESS (default) | SECURITY | TECHNICAL
   };
   if (tx) {
     await tx.auditLog.create({ data });
