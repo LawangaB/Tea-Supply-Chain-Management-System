@@ -22,6 +22,11 @@ const ROUTES = [
   ['get', '/api/v1/collections', 'collection:read'],
   ['post', '/api/v1/collections', 'collection:create'],
   ['get', `/api/v1/collections/${MISSING}/receipt`, 'receipt:read'],
+  ['get', '/api/v1/leaf-quality/parameters', 'leafquality:read'],
+  ['get', '/api/v1/leaf-quality/batches', 'leafquality:read'],
+  ['get', `/api/v1/leaf-quality/batches/${MISSING}`, 'leafquality:read'],
+  ['post', '/api/v1/leaf-quality/assess', 'leafquality:decide'],
+  ['post', `/api/v1/leaf-quality/batches/${MISSING}/decision`, 'leafquality:decide'],
   ['get', '/api/v1/dashboard/today', 'dashboard:read'],
 ];
 

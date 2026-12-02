@@ -45,6 +45,10 @@ export const PERMISSIONS = {
   // View Green-Leaf Batch IDs
   'batch:read': { ADM: 'all', MGT: 'all', COL: 'all', FAC: 'all', QO: 'all' },
 
+  // Incoming leaf quality – US-024/025 (ESPTSCMS-85): QO inspects and decides; MGT, FAC, COL view
+  'leafquality:read': { MGT: 'all', QO: 'all', FAC: 'all', COL: 'all' },
+  'leafquality:decide': { QO: 'all' },
+
   // Management dashboard (totals)
   'dashboard:read': { MGT: 'all' },
 };
@@ -75,7 +79,7 @@ export const MENU = [
   { key: 'dashboard', label: 'Dashboard', path: '/', always: true },
   { key: 'producers', label: 'Producers', path: '/producers', permission: 'producer:read' },
   { key: 'collections', label: 'Collections', path: '/collections', permission: 'collection:read' },
-  { key: 'leaf-quality', label: 'Leaf Quality', path: '/leaf-quality', sprint: 2, roles: ['MGT', 'QO', 'FAC', 'COL'] },
+  { key: 'leaf-quality', label: 'Leaf Quality', path: '/leaf-quality', permission: 'leafquality:read' },
   { key: 'processing', label: 'Processing', path: '/processing', sprint: 3, roles: ['MGT', 'FAC'] },
   { key: 'finished-quality', label: 'Finished Quality', path: '/finished-quality', sprint: 3, roles: ['MGT', 'QO'] },
   { key: 'traceability', label: 'Traceability', path: '/traceability', sprint: 4, roles: ['ADM', 'MGT', 'FAC', 'QO', 'WH', 'BUY'] },

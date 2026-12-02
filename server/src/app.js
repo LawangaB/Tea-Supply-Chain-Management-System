@@ -10,6 +10,7 @@ import lookupsRoutes from './routes/lookups.routes.js';
 import usersRoutes from './routes/users.routes.js';
 import producersRoutes from './routes/producers.routes.js';
 import collectionsRoutes from './routes/collections.routes.js';
+import leafQualityRoutes from './routes/leafQuality.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
 
 const API = '/api/v1';
@@ -32,6 +33,7 @@ export function createApp() {
   app.use(`${API}/users`, authenticate, usersRoutes);
   app.use(`${API}/producers`, authenticate, producersRoutes);
   app.use(`${API}/collections`, authenticate, collectionsRoutes);
+  app.use(`${API}/leaf-quality`, authenticate, leafQualityRoutes);
   app.use(`${API}/dashboard`, authenticate, dashboardRoutes);
 
   app.use(notFoundHandler);

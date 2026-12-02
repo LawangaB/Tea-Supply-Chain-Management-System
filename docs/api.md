@@ -94,6 +94,15 @@ Receipt shape:
   "collectedAt": "2026-11-06T03:15:00.000Z", "grossKg": 438, "tareKg": 26, "netKg": 412 }
 ```
 
+### Incoming leaf quality – US-025 (ESPTSCMS-85)
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/leaf-quality/parameters` | MGT, QO, FAC, COL | Approved (`ACTIVE`, in effect) green-leaf inspection parameters, newest version per code: `{ items: [{ _id, code, version, name, unit, isRequired, allowed, standard, adjustment: { min, max }, deductionPct }] }` |
+| GET | `/leaf-quality/batches?status=PENDING\|DECIDED\|<BatchStatus>&q=&page=&limit=` | MGT, QO, FAC, COL | `PENDING` (default) = `IN_TRANSIT`/`RECEIVED`, oldest first; `DECIDED` = `ACCEPTED`/`ADJUSTED`/`REJECTED`. `q` matches batch code, receipt no., producer code/name. Items: `{ _id, batchCode, status, netKg, receivedKg, acceptedKg, availableKg, receiptNo, collectedAt, producer, field, centre, inspection }` |
+| GET | `/leaf-quality/batches/:id` | MGT, QO, FAC, COL | One batch with its inspection (`inspectionNo`, `decision`, `adjustedKg`, `deductionPct`, `reason`, `notes`, `decidedBy`, `decidedAt`, `results: [{ parameter, value, withinStandard, withinAdjustment }]`) |
+| POST | `/leaf-quality/assess` | QO | `{ results: { <parameterId>: value } }` → `{ decision, deductionPct, findings, results }`. Suggestion only, nothing saved. |
+| POST | `/leaf-quality/batches/:id/decision` | QO | `{ results: { <parameterId>: value }, decision?, deductionPct?, reason?, notes? }` → `201` batch + inspection + `suggested`. Rule: all readings within standard → `ACCEPTED`; outside standard but within the adjustment range → `ACCEPTED_WITH_ADJUSTMENT` (parameter deductions add up); outside both → `REJECTED`. A missing reading or one outside the allowed range → 400 on `results.<CODE>`. `decision` overrides the suggestion and then needs `reason` (400). Adjustment needs `deductionPct` (0 < x < 100, defaults to the suggested one). Accepted kg = received kg (or net kg) × (1 − deduction); rejected = 0; it becomes the batch's `acceptedKg` and `availableKg`. Batch moves to `ACCEPTED` / `ADJUSTED` / `REJECTED` in the same transaction as the inspection; an already decided batch → 409; no approved parameters → 409. `reason` defaults to the out-of-standard readings. Audited as `LEAF_QUALITY_DECIDED`. |
+
 ### Dashboard – ESPTSCMS-145
 | GET | `/dashboard/today` | MGT | `{ date, totalNetKg, collectionsCount, producersSupplied, pendingProducers, verifiedProducers, byCentre: [{ centre, netKg, count }], recent: [...] }` |
 |---|---|---|---|

@@ -44,7 +44,7 @@ function pgDetails(err) {
  * (Prisma's defaults, and our CHECKs in the db_rules migration): app_user_email_key → email,
  * collection_field_id_fkey → fieldId, collection_net_kg_check → netKg.
  */
-const TABLES = ['green_leaf_batch', 'collection_centre', 'producer_org', 'price_version', 'collection',
+const TABLES = ['green_leaf_batch', 'quality_inspection', 'collection_centre', 'producer_org', 'price_version', 'collection',
   'app_user', 'audit_log', 'producer', 'counter', 'field'];
 function fieldOf({ constraint, target, table: errTable }) {
   if (!constraint) return target ? camel(String(target)) : '_';
@@ -60,6 +60,9 @@ const CHECK_MESSAGES = {
   grossKg: 'Gross weight must be greater than 0 and at most 10000 kg',
   tareKg: 'Tare weight must be at least 0 and less than gross weight',
   areaHa: 'Area must be greater than 0',
+  adjustedKg: 'Adjusted weight is required for Accepted with adjustment',
+  decisionReason: 'A reason is required for this decision',
+  deductionPct: 'Deduction must be between 0 and 100 %',
   orgId: 'Producer organisation is required for organisation members',
   roles: 'At least one role is required',
 };
