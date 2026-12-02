@@ -48,6 +48,10 @@ export default function ProducerProfile() {
             {can('field:create') && p.verificationStatus !== 'REJECTED' && <AddField producerId={p._id} onAdded={reload} />}
           </div>
 
+          {can('harvest:read') && (
+            <HarvestsCard producer={p} canRecord={can('harvest:create') && p.verificationStatus !== 'REJECTED'} />
+          )}
+
           {can('collection:read') && (
             <div className="card">
               <div className="card-header"><h2>Recent collections</h2>
@@ -238,5 +242,91 @@ function FieldsTable({ fields, canEdit, onChanged }) {
           onSubmit={async (f) => { onChanged((await api.patch(`/fields/${editing._id}`, toBody(f, { edit: true }))).data); setEditing(null); }} />
       )}
     </>
+  );
+}
+
+/** Today in Sri Lanka as YYYY-MM-DD (default for the harvest date input). */
+const todayLk = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
+
+/** US-017 (ESPTSCMS-81): harvests on this producer's fields; FRM records their own, COL records on their behalf. */
+function HarvestsCard({ producer, canRecord }) {
+  const harvests = useFetch('/harvests', { producerId: producer._id, limit: 10 });
+  const activeFields = producer.fields.filter((f) => f.status === 'ACTIVE');
+  const [open, setOpen] = useState(false);
+  const empty = { fieldId: '', harvestDate: todayLk(), estimatedKg: '', notes: '' };
+  const [h, setH] = useState(empty);
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setH({ ...h, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr(null);
+    try {
+      await api.post('/harvests', {
+        ...h, fieldId: h.fieldId || activeFields[0]?._id,
+        estimatedKg: h.estimatedKg === '' ? undefined : Number(h.estimatedKg),
+      });
+      setH(empty); setOpen(false); harvests.reload();
+    } catch (e2) { setErr(apiError(e2)); } finally { setBusy(false); }
+  };
+  const cls = (k) => `input ${err?.fields[k] ? 'invalid' : ''}`;
+  const items = harvests.data?.items ?? [];
+
+  return (
+    <div className="card">
+      <div className="card-header"><h2>Harvests</h2>
+        {harvests.data && <span className="muted small">{harvests.data.total} recorded · {kg(harvests.data.totalEstimatedKg)} estimated</span>}
+      </div>
+      {harvests.loading && !harvests.data ? <Loading /> : harvests.error ? <div className="card-body"><Alert>{harvests.error.message}</Alert></div> : items.length ? (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Date</th><th>Field</th><th className="num">Estimated</th><th>Entered by</th><th>Notes</th></tr></thead>
+            <tbody>
+              {items.map((x) => (
+                <tr key={x._id}>
+                  <td className="nowrap">{date(x.harvestDate)}</td>
+                  <td className="mono small">{x.field?.code}</td>
+                  <td className="num">{kg(x.estimatedKg)}</td>
+                  <td>{x.enteredBy?.fullName}{x.onBehalf && <span className="muted small"> (on behalf)</span>}</td>
+                  <td className="small">{x.notes || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <Empty title="No harvests recorded" />}
+
+      {canRecord && (activeFields.length === 0 ? (
+        <div className="card-body muted small" style={{ borderTop: '1px solid var(--border)' }}>Add an active field before recording a harvest.</div>
+      ) : !open ? (
+        <div className="card-body" style={{ borderTop: '1px solid var(--border)' }}>
+          <button type="button" className="btn secondary sm" onClick={() => setOpen(true)}><Icon name="plus" size={14} /> Record harvest</button>
+        </div>
+      ) : (
+        <form className="card-body form" style={{ borderTop: '1px solid var(--border)' }} onSubmit={submit} noValidate>
+          <div className="form-grid">
+            <FormField label="Field" htmlFor="h-field" error={err?.fields.fieldId}>
+              <select id="h-field" className={cls('fieldId')} value={h.fieldId || activeFields[0]._id} onChange={set('fieldId')}>
+                {activeFields.map((f) => <option key={f._id} value={f._id}>{f.code}{f.division ? ` – ${f.division}` : ''}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Harvest date" htmlFor="h-date" error={err?.fields.harvestDate}>
+              <input id="h-date" type="date" className={cls('harvestDate')} value={h.harvestDate} onChange={set('harvestDate')} />
+            </FormField>
+            <FormField label="Estimated quantity (kg)" htmlFor="h-kg" error={err?.fields.estimatedKg}>
+              <input id="h-kg" className={cls('estimatedKg')} inputMode="decimal" value={h.estimatedKg} onChange={set('estimatedKg')} placeholder="e.g. 85" />
+            </FormField>
+            <FormField label="Notes" htmlFor="h-notes" error={err?.fields.notes}>
+              <input id="h-notes" className={cls('notes')} value={h.notes} onChange={set('notes')} placeholder="Optional" />
+            </FormField>
+          </div>
+          {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+          <div className="row">
+            <button type="button" className="btn secondary" onClick={() => { setOpen(false); setErr(null); }}>Cancel</button>
+            <button className="btn" disabled={busy}>Save harvest</button>
+          </div>
+        </form>
+      ))}
+    </div>
   );
 }

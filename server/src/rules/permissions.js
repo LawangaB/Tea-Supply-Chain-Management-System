@@ -35,6 +35,10 @@ export const PERMISSIONS = {
   'field:create': { MGT: 'all', COL: 'all', FRM: 'own' },
   'field:update': { MGT: 'all', FRM: 'own' },
 
+  // Record harvest – US-017 (ESPTSCMS-81), matrix M2-R4: FRM CR(own fields), COL CR (on a farmer's behalf), MGT R.
+  'harvest:read': { MGT: 'all', COL: 'all', FRM: 'own' },
+  'harvest:create': { COL: 'all', FRM: 'own' },
+
   // Verify / approve a producer (MGT A)
   'producer:verify': { MGT: 'all' },
 

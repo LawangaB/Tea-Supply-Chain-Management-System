@@ -67,6 +67,8 @@ Every error has the same shape:
 | GET | `/fields?q=&producerId=&status=ACTIVE\|INACTIVE&page=&limit=` | MGT, COL, FRM (own) | US-016 field search: `q` matches field code, division, variety, producer code/name. FRM only ever gets their own fields. `{ items: [field + producer: { _id, code, fullName }], total, page, limit }` |
 | GET | `/fields/:id` | MGT, COL, FRM (own) | One field + producer. Another farmer's field → 403. |
 | PATCH | `/fields/:id` | MGT, FRM (own) | US-016 edit: any of `{ division?, areaHa?, variety?, gps?: {lat,lng}\|null, status?: ACTIVE\|INACTIVE }`. `gps: null` clears the location; fields are deactivated, never deleted. COL can view but not edit (403). Audited as `FIELD_UPDATED` / `FIELD_DEACTIVATED` / `FIELD_REACTIVATED`. |
+| GET | `/harvests?producerId=&fieldId=&from=YYYY-MM-DD&to=YYYY-MM-DD&page=&limit=` | MGT, COL, FRM (own) | US-017: newest first. `{ items: [{ _id, harvestDate: 'YYYY-MM-DD', estimatedKg, notes, field: { _id, code, division }, producer: { _id, code, fullName }, enteredBy: { _id, fullName }, onBehalf, createdAt }], total, page, limit, totalEstimatedKg }`. FRM only gets harvests on their own fields. |
+| POST | `/harvests` | FRM (own fields), COL | US-017: `{ fieldId, harvestDate: 'YYYY-MM-DD', estimatedKg, notes? }` → `201`. `estimatedKg` > 0 and ≤ 100000 (rounded to 3 dp; negative → 400 on `estimatedKg`). Date at most 30 days ahead / 365 days back (Sri Lanka time). Field must be ACTIVE; rejected producer → 409; another farmer's field → 403. `enteredBy` is the signed-in user, `onBehalf` is true when an officer recorded it. Audited as `HARVEST_RECORDED`. |
 
 ### Collections – US-020/021/022 (ESPTSCMS-20, -83, -84)
 | Method | Path | Who | Notes |

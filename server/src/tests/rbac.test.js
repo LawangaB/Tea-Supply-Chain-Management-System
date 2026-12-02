@@ -22,6 +22,8 @@ const ROUTES = [
   ['get', '/api/v1/fields', 'field:read'],
   ['get', `/api/v1/fields/${MISSING}`, 'field:read'],
   ['patch', `/api/v1/fields/${MISSING}`, 'field:update'],
+  ['get', '/api/v1/harvests', 'harvest:read'],
+  ['post', '/api/v1/harvests', 'harvest:create'],
   ['get', '/api/v1/collections', 'collection:read'],
   ['post', '/api/v1/collections', 'collection:create'],
   ['get', `/api/v1/collections/${MISSING}/receipt`, 'receipt:read'],

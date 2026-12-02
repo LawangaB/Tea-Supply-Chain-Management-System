@@ -75,6 +75,31 @@ export const listFieldsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+/** Calendar day as YYYY-MM-DD (a real date, e.g. not 2026-02-30). */
+export const isoDay = (label) => z.string({ message: `${label} is required` })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be a date (YYYY-MM-DD)`)
+  .refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s),
+    `${label} is not a valid date`);
+
+/** US-017: record a harvest. The date-window rule (not too far ahead / back) is checked in the controller. */
+export const createHarvestSchema = z.object({
+  fieldId: uuid('field'),
+  harvestDate: isoDay('Harvest date'),
+  estimatedKg: z.number({ message: 'Estimated quantity (kg) must be a number' })
+    .positive('Estimated quantity must be greater than 0')
+    .max(100000, 'Estimated quantity must be at most 100000 kg'),
+  notes: optionalText(300),
+});
+
+export const listHarvestsQuerySchema = z.object({
+  producerId: uuid('producer').optional(),
+  fieldId: uuid('field').optional(),
+  from: isoDay('From date').optional(),
+  to: isoDay('To date').optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 export const createProducerSchema = z.object({
   type: z.enum(PRODUCER_TYPES, { message: 'Select a producer type' }),
   fullName: z.string({ message: 'Full name is required' }).trim().min(2, 'Full name is required').max(120),
