@@ -4,6 +4,7 @@ import { ApiError } from '../middleware/errors.js';
 import { COOKIE_NAME, cookieOptions, signToken } from '../middleware/auth.js';
 import { allowedActions, menuFor, ROLES } from '../rules/permissions.js';
 import { audit } from '../services/audit.js';
+import { getMatrix } from '../services/permissions.service.js';
 
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
@@ -15,6 +16,7 @@ async function sessionPayload(user) {
   const producer = user.roles.includes('FRM')
     ? await prisma.producer.findFirst({ where: { userId: user.id }, select: { id: true, code: true, fullName: true } })
     : null;
+  const matrix = await getMatrix();
   return {
     user: {
       id: user.id,
@@ -23,8 +25,8 @@ async function sessionPayload(user) {
       roles: user.roles,
       roleNames: user.roles.map((r) => ROLES[r]),
     },
-    permissions: allowedActions(user.roles),
-    menu: menuFor(user.roles),
+    permissions: allowedActions(user.roles, matrix),
+    menu: menuFor(user.roles, matrix),
     producer: producer && { _id: producer.id, code: producer.code, fullName: producer.fullName },
   };
 }

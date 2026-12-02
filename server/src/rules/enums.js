@@ -3,6 +3,7 @@
  * prisma/schema.prisma (a test checks that they stay in sync). Role codes are ROLE_CODES in permissions.js.
  */
 export const USER_STATUSES = ['ACTIVE', 'DEACTIVATED'];
+export const PERMISSION_SCOPES = ['ALL', 'OWN', 'ASSIGNED'];
 export const PRODUCER_TYPES = ['SMALLHOLDER', 'ESTATE', 'ORG_MEMBER'];
 export const VERIFICATION_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED'];
 export const FIELD_STATUSES = ['ACTIVE', 'INACTIVE'];

@@ -5,9 +5,10 @@ Base URL: `http://localhost:5000/api/v1` (production: `https://<your-api>.onrend
 - **Auth:** `POST /auth/login` sets an `httpOnly` cookie `st_session` (JWT, 8 h). Browsers send it automatically
   (`axios` with `withCredentials: true`). For Postman/curl you can also send `Authorization: Bearer <token>`.
 - **Body format:** JSON. Every body is validated with zod.
-- **Permissions:** every route below `/auth` is checked against the Role & Permission Matrix in
-  [`server/src/rules/permissions.js`](../server/src/rules/permissions.js). FRM users get *own* scope: only their own producer
-  record and its collections.
+- **Permissions:** every route below `/auth` is checked against the Role & Permission Matrix. The actions and their
+  defaults (Matrix v2) are in [`server/src/rules/permissions.js`](../server/src/rules/permissions.js); they seed the
+  `permission` / `role_permission` tables, and an administrator can change grants per role (`/roles`, below). Changes
+  apply on the next request. FRM users get *own* scope: only their own producer record and its collections.
 - **Time zone:** dates are stored in UTC. "Today", batch months and receipts use Sri Lanka time (Asia/Colombo).
 
 ## Error format
@@ -53,6 +54,13 @@ Every error has the same shape:
 | GET | `/users?q=&role=&status=` | – |
 | POST | `/users` | `{ fullName, email, phone?, password, roles: ["COL", ...] }` – password ≥ 8 chars with upper case, lower case and a digit |
 | PATCH | `/users/:id` | any of `{ fullName, phone, password, roles, status: "ACTIVE"\|"DEACTIVATED" }`. Reactivating also clears a lockout. An admin can't deactivate themselves or remove their own ADM role (409). |
+
+### Roles & permissions – US-002/008 (ESPTSCMS-74), ADM only
+| Method | Path | Body / response |
+|---|---|---|
+| GET | `/roles` | `{ roles: [{ code, name, activeUsers }], permissions: [{ code, module, description, isSensitive, scopes: ["ALL","OWN"?], grants: { ROLE: "ALL"\|"OWN" }, defaults: { ROLE: scope }, lastChange: { at, by: { _id, fullName } }\|null }], locked: { ADM: [action] } }` |
+| PUT | `/roles/:role/permissions` | `{ grants: { "producer:read": "OWN", ... }, reason? }` – the role's complete set of grants (actions left out = no access). `OWN` only where `scopes` allows it. Unknown action / bad scope → 400 on `grants.<action>`; removing a `locked` grant from ADM → 409; unknown role → 404. Returns `{ role, name, grants, changes: [{ permission, from, to }] }`. Audited as `ROLE_PERMISSIONS_CHANGED` (category `SECURITY`) when something changed. |
+| POST | `/roles/:role/reset` | `{ reason? }` – back to the Matrix v2 defaults. Same response; audited as `ROLE_PERMISSIONS_RESET`. |
 
 ### Producers – US-014 (ESPTSCMS-17)
 | Method | Path | Who | Notes |
