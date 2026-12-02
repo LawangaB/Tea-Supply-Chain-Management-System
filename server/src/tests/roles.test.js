@@ -88,6 +88,8 @@ describe('US-002/008 configure roles and permissions (ESPTSCMS-74)', () => {
   it('validates the grants', async () => {
     const adm = await loginAs('ADM');
     const put = (role, body) => adm.put(`/api/v1/roles/${role}/permissions`).send(body);
+    const before = await grantsOf(adm, 'QO');
+    expect(before).toMatchObject({ 'collection:read': 'ALL', 'batch:read': 'ALL' });
 
     const unknown = await put('QO', { grants: { 'nope:read': 'ALL' } });
     expect(unknown.status).toBe(400);
@@ -101,7 +103,7 @@ describe('US-002/008 configure roles and permissions (ESPTSCMS-74)', () => {
     expect(badScope.status).toBe(400);
     expect((await put('QO', {})).status).toBe(400);
     expect((await put('XYZ', { grants: {} })).status).toBe(404);
-    expect(await grantsOf(adm, 'QO')).toEqual({ 'collection:read': 'ALL', 'batch:read': 'ALL' }); // unchanged
+    expect(await grantsOf(adm, 'QO')).toEqual(before); // invalid requests change nothing
   });
 
   it('administrators cannot lock themselves out', async () => {
