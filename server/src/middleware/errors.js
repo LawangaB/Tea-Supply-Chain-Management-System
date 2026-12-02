@@ -60,9 +60,7 @@ const CHECK_MESSAGES = {
   grossKg: 'Gross weight must be greater than 0 and at most 10000 kg',
   tareKg: 'Tare weight must be at least 0 and less than gross weight',
   areaHa: 'Area must be greater than 0',
-  adjustedKg: 'Adjusted weight is required for Accepted with adjustment',
-  decisionReason: 'A reason is required for this decision',
-  deductionPct: 'Deduction must be between 0 and 100 %',
+  estimatedKg: 'Estimated quantity must be greater than 0 and at most 100000 kg',
   orgId: 'Producer organisation is required for organisation members',
   roles: 'At least one role is required',
 };

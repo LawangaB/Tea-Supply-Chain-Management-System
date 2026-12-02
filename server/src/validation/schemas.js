@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ROLE_CODES } from '../rules/permissions.js';
-import { LEAF_DECISIONS, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
+import { FIELD_STATUSES, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
 import { UUID_RE } from '../controllers/util.js';
 
 /** Record ids are UUIDs (Postgres). Same messages as the old ObjectId check. */
@@ -37,21 +37,14 @@ export const createUserSchema = z.object({
   roles,
 });
 
-/** US-025: measured values keyed by inspection parameter id. Ranges are checked against the parameters. */
-const leafResults = z.record(uuid('parameter'), z.union([z.number(), z.string(), z.null()]),
-  { message: 'Enter the measured values' });
-
-export const assessLeafSchema = z.object({ results: leafResults });
-
-/** US-025 (ESPTSCMS-85): decide Accepted / Accepted with adjustment / Rejected. */
-export const leafDecisionSchema = z.object({
-  results: leafResults,
-  decision: z.enum(LEAF_DECISIONS, { message: 'Select Accepted, Accepted with adjustment or Rejected' }).optional(),
-  deductionPct: z.number({ message: 'Deduction must be a number' })
-    .gt(0, 'Deduction must be greater than 0 %').lt(100, 'Deduction must be less than 100 % (use Rejected instead)')
-    .optional(),
-  reason: optionalText(500),
-  notes: optionalText(500),
+/**
+ * US-002/008 (ESPTSCMS-74): the complete set of grants for one role, e.g. { "producer:read": "OWN" }.
+ * Actions left out are not granted. ASSIGNED is not offered yet (no controller applies it).
+ */
+export const rolePermissionsSchema = z.object({
+  grants: z.record(z.string(), z.enum(['ALL', 'OWN'], { message: 'Scope must be ALL or OWN' }),
+    { message: 'Grants are required' }),
+  reason: optionalText(300),
 });
 
 export const updateUserSchema = z.object({
@@ -73,6 +66,48 @@ export const fieldSchema = z.object({
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),
   }).optional(),
+});
+
+/** US-016: edit a field. Any subset of attributes; gps: null clears the location; INACTIVE deactivates. */
+export const updateFieldSchema = z.object({
+  division: z.string().trim().max(80).nullable().optional().transform((v) => (v === '' ? null : v)),
+  areaHa: fieldSchema.shape.areaHa.optional(),
+  variety: z.string().trim().max(80).nullable().optional().transform((v) => (v === '' ? null : v)),
+  gps: fieldSchema.shape.gps.unwrap().nullable().optional(),
+  status: z.enum(FIELD_STATUSES, { message: 'Status must be ACTIVE or INACTIVE' }).optional(),
+}).refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Nothing to update' });
+
+export const listFieldsQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  producerId: uuid('producer').optional(),
+  status: z.enum(FIELD_STATUSES).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+/** Calendar day as YYYY-MM-DD (a real date, e.g. not 2026-02-30). */
+export const isoDay = (label) => z.string({ message: `${label} is required` })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be a date (YYYY-MM-DD)`)
+  .refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s),
+    `${label} is not a valid date`);
+
+/** US-017: record a harvest. The date-window rule (not too far ahead / back) is checked in the controller. */
+export const createHarvestSchema = z.object({
+  fieldId: uuid('field'),
+  harvestDate: isoDay('Harvest date'),
+  estimatedKg: z.number({ message: 'Estimated quantity (kg) must be a number' })
+    .positive('Estimated quantity must be greater than 0')
+    .max(100000, 'Estimated quantity must be at most 100000 kg'),
+  notes: optionalText(300),
+});
+
+export const listHarvestsQuerySchema = z.object({
+  producerId: uuid('producer').optional(),
+  fieldId: uuid('field').optional(),
+  from: isoDay('From date').optional(),
+  to: isoDay('To date').optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
 export const createProducerSchema = z.object({

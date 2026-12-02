@@ -1,6 +1,8 @@
 /**
  * Role & Permission Matrix v2 (client approved) — Sprint 1 slice.
- * SINGLE SOURCE OF TRUTH: used by the authorize() middleware, GET /auth/me (menu) and the RBAC tests.
+ * SINGLE SOURCE OF TRUTH for which actions exist and their DEFAULT grants. It seeds the `permission` /
+ * `role_permission` tables; an administrator can then change grants per role (US-002/008, ESPTSCMS-74) and
+ * authorize() / GET /auth/me use that effective matrix (services/permissions.service.js).
  *
  * Each action maps role -> scope:
  *   'all' = any record, 'own' = only records linked to the user's own producer profile (FRM).
@@ -25,12 +27,23 @@ export const PERMISSIONS = {
   'user:create': { ADM: 'all' },
   'user:update': { ADM: 'all' },
 
+  // Configure roles and permissions – US-002/008 (ESPTSCMS-74), ADM only
+  'role:read': { ADM: 'all' },
+  'role:update': { ADM: 'all' },
+
   // Register producers (MGT CRU, FRM R(own), COL CR)
   'producer:read': { MGT: 'all', COL: 'all', FRM: 'own' },
   'producer:create': { MGT: 'all', COL: 'all' },
   'producer:update': { MGT: 'all' },
-  // Fields are registered as part of the producer record (create = MGT, COL)
-  'field:create': { MGT: 'all', COL: 'all' },
+  // Fields – US-016 (ESPTSCMS-18), matrix M2-R3: FRM CRU(own), MGT CRU, COL CR (registers fields with a
+  // producer and views them for collection, but cannot edit them afterwards).
+  'field:read': { MGT: 'all', COL: 'all', FRM: 'own' },
+  'field:create': { MGT: 'all', COL: 'all', FRM: 'own' },
+  'field:update': { MGT: 'all', FRM: 'own' },
+
+  // Record harvest – US-017 (ESPTSCMS-81), matrix M2-R4: FRM CR(own fields), COL CR (on a farmer's behalf), MGT R.
+  'harvest:read': { MGT: 'all', COL: 'all', FRM: 'own' },
+  'harvest:create': { COL: 'all', FRM: 'own' },
 
   // Verify / approve a producer (MGT A)
   'producer:verify': { MGT: 'all' },
@@ -56,9 +69,37 @@ export const PERMISSIONS = {
   'dashboard:read': { MGT: 'all' },
 };
 
-/** Returns 'all' | 'own' | null for a set of roles. */
-export function scopeFor(roles = [], action) {
-  const rule = PERMISSIONS[action];
+/** Module, description and sensitivity of each action (stored in the `permission` table). */
+export const PERMISSION_INFO = {
+  'user:read': { module: 'Users & roles', description: 'View user accounts', sensitive: true },
+  'user:create': { module: 'Users & roles', description: 'Create user accounts', sensitive: true },
+  'user:update': { module: 'Users & roles', description: 'Edit users, assign roles, deactivate', sensitive: true },
+  'role:read': { module: 'Users & roles', description: 'View roles and permissions', sensitive: true },
+  'role:update': { module: 'Users & roles', description: 'Change role permissions', sensitive: true },
+  'producer:read': { module: 'Producers', description: 'View producers and their fields' },
+  'producer:create': { module: 'Producers', description: 'Register producers' },
+  'producer:update': { module: 'Producers', description: 'Edit producer details' },
+  'field:create': { module: 'Producers', description: 'Add fields to a producer' },
+  'producer:verify': { module: 'Producers', description: 'Verify or reject producers', sensitive: true },
+  'collection:read': { module: 'Collections', description: 'View green-leaf collections' },
+  'collection:create': { module: 'Collections', description: 'Record collections (weighing)' },
+  'receipt:read': { module: 'Collections', description: 'View / print collection receipts' },
+  'batch:read': { module: 'Collections', description: 'View green-leaf batch IDs' },
+  'dashboard:read': { module: 'Dashboard', description: 'Management dashboard totals' },
+};
+
+/** Actions whose controllers apply record ownership, so an 'own' grant is meaningful. */
+export const OWN_SCOPED = Object.keys(PERMISSIONS).filter((a) => Object.values(PERMISSIONS[a]).includes('own'));
+
+/**
+ * Administrator safety net: these grants can never be removed from ADM, otherwise nobody could manage users
+ * or put the permissions back.
+ */
+export const LOCKED_GRANTS = { ADM: ['user:read', 'user:update', 'role:read', 'role:update'] };
+
+/** Returns 'all' | 'own' | null for a set of roles. `matrix` = effective grants (defaults to the code matrix). */
+export function scopeFor(roles = [], action, matrix = PERMISSIONS) {
+  const rule = matrix[action];
   if (!rule) throw new Error(`Unknown permission action: ${action}`);
   let scope = null;
   for (const r of roles) {
@@ -68,10 +109,10 @@ export function scopeFor(roles = [], action) {
   return scope;
 }
 
-export const can = (roles, action) => scopeFor(roles, action) !== null;
+export const can = (roles, action, matrix = PERMISSIONS) => scopeFor(roles, action, matrix) !== null;
 
-export function allowedActions(roles = []) {
-  return Object.keys(PERMISSIONS).filter((a) => can(roles, a));
+export function allowedActions(roles = [], matrix = PERMISSIONS) {
+  return Object.keys(PERMISSIONS).filter((a) => can(roles, a, matrix));
 }
 
 /**
@@ -94,12 +135,13 @@ export const MENU = [
   { key: 'payments', label: 'Payments', path: '/payments', sprint: 5, roles: ['MGT', 'FRM'] },
   { key: 'transport', label: 'Transport', path: '/transport', sprint: 5, roles: ['MGT', 'WH', 'TRN', 'BUY'] },
   { key: 'reports', label: 'Reports', path: '/reports', sprint: 6, roles: ['ADM', 'MGT'] },
-  { key: 'users', label: 'Users & Roles', path: '/users', permission: 'user:read' },
+  { key: 'users', label: 'Users', path: '/users', permission: 'user:read' },
+  { key: 'roles', label: 'Roles & Permissions', path: '/roles', permission: 'role:read' },
 ];
 
-export function menuFor(roles = []) {
+export function menuFor(roles = [], matrix = PERMISSIONS) {
   return MENU.filter((m) => m.always
-    || (m.permission && can(roles, m.permission))
+    || (m.permission && can(roles, m.permission, matrix))
     || (m.roles && m.roles.some((r) => roles.includes(r))))
     .map(({ key, label, path, sprint }) => ({ key, label, path, ...(sprint ? { comingInSprint: sprint } : {}) }));
 }

@@ -6,6 +6,7 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../config/db.js';
 import { recordCollection } from '../services/collection.service.js';
+import { ensurePermissions, invalidatePermissions } from '../services/permissions.service.js';
 
 export const DEMO_PASSWORD = 'Demo@1234';
 
@@ -119,7 +120,10 @@ export async function wipe() {
 export async function seed({ log = () => {} } = {}) {
   if (!prisma) throw new Error('Connect to PostgreSQL before seeding');
   await wipe();
+  invalidatePermissions();
   log('Wiped existing data');
+  const perms = await ensurePermissions();
+  log(`Permissions: ${perms.length} actions with Matrix v2 default grants`);
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
   const users = {};

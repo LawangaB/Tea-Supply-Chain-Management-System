@@ -28,7 +28,7 @@ export default function ProducerProfile() {
         )} />
 
       {p.verificationStatus === 'PENDING' && can('producer:verify') && (
-        <VerifyPanel producer={p} onDone={(updated) => setData({ ...p, ...updated })} />
+        <VerifyPanel producer={p} onDone={(updated) => setData({ ...p, ...updated })} onStale={reload} />
       )}
       {p.verificationStatus === 'PENDING' && !can('producer:verify') && (
         <div style={{ marginBottom: 16 }}><Alert tone="warning">Awaiting verification by Management. Leaf cannot be collected from this producer yet.</Alert></div>
@@ -42,22 +42,15 @@ export default function ProducerProfile() {
           <div className="card">
             <div className="card-header"><h2>Fields</h2><span className="muted small">{p.fields.length} registered</span></div>
             {p.fields.length === 0 ? <Empty title="No fields registered" /> : (
-              <div className="table-wrap">
-                <table className="table">
-                  <thead><tr><th>Field</th><th>Division</th><th>Variety</th><th className="num">Area (ha)</th><th>Status</th></tr></thead>
-                  <tbody>
-                    {p.fields.map((f) => (
-                      <tr key={f._id}>
-                        <td className="mono">{f.code}</td><td>{f.division || '—'}</td><td>{f.variety || '—'}</td>
-                        <td className="num">{f.areaHa.toFixed(3)}</td><td><StatusBadge status={f.status} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <FieldsTable fields={p.fields} canEdit={can('field:update') && p.verificationStatus !== 'REJECTED'}
+                onChanged={(f) => setData({ ...p, fields: p.fields.map((x) => (x._id === f._id ? { ...x, ...f, producer: x.producer } : x)) })} />
             )}
             {can('field:create') && p.verificationStatus !== 'REJECTED' && <AddField producerId={p._id} onAdded={reload} />}
           </div>
+
+          {can('harvest:read') && (
+            <HarvestsCard producer={p} canRecord={can('harvest:create') && p.verificationStatus !== 'REJECTED'} />
+          )}
 
           {can('collection:read') && (
             <div className="card">
@@ -105,7 +98,7 @@ export default function ProducerProfile() {
   );
 }
 
-function VerifyPanel({ producer, onDone }) {
+function VerifyPanel({ producer, onDone, onStale }) {
   const [mode, setMode] = useState(null);
   const [reason, setReason] = useState('');
   const [err, setErr] = useState(null);
@@ -115,7 +108,11 @@ function VerifyPanel({ producer, onDone }) {
     try {
       const { data } = await api.post(`/producers/${producer._id}/${kind}`, kind === 'reject' ? { reason } : {});
       onDone(data);
-    } catch (e) { setErr(apiError(e)); } finally { setBusy(false); }
+    } catch (e) {
+      const ae = apiError(e);
+      // 409: another manager already decided – reload so the page shows the current status.
+      if (ae.status === 409) onStale(); else setErr(ae);
+    } finally { setBusy(false); }
   };
   return (
     <div className="card card-body" style={{ marginBottom: 16, borderColor: 'var(--warning)', background: 'var(--warning-bg)' }}>
@@ -147,28 +144,189 @@ function VerifyPanel({ producer, onDone }) {
   );
 }
 
-function AddField({ producerId, onAdded }) {
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ division: '', areaHa: '', variety: '' });
+const toNum = (v) => (v === '' || v === null || v === undefined ? undefined : Number(v));
+const emptyField = { division: '', areaHa: '', variety: '', lat: '', lng: '' };
+const fromField = (f) => ({
+  division: f.division || '', areaHa: String(f.areaHa), variety: f.variety || '',
+  lat: f.gps ? String(f.gps.lat) : '', lng: f.gps ? String(f.gps.lng) : '',
+});
+
+/** Form values -> API body. GPS is sent only when both coordinates are filled; on edit, empty GPS clears it. */
+function toBody(f, { edit = false } = {}) {
+  const hasGps = f.lat !== '' || f.lng !== '';
+  const body = { division: f.division, areaHa: toNum(f.areaHa), variety: f.variety };
+  if (hasGps) body.gps = { lat: toNum(f.lat), lng: toNum(f.lng) };
+  else if (edit) body.gps = null;
+  return body;
+}
+
+/** Field errors for gps.lat / gps.lng (and a gps error when only one coordinate was given). */
+const gpsError = (err, key) => err?.fields[`gps.${key}`] || err?.fields.gps;
+
+/** Shared add / edit form – US-016 location (division + GPS), area and tea variety. */
+function FieldForm({ initial, submitLabel, onSubmit, onCancel }) {
+  const [f, setF] = useState(initial);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
-    e.preventDefault(); setBusy(true); setErr(null);
-    try {
-      await api.post(`/producers/${producerId}/fields`, { ...f, areaHa: f.areaHa === '' ? undefined : Number(f.areaHa) });
-      setF({ division: '', areaHa: '', variety: '' }); setOpen(false); onAdded();
-    } catch (e2) { setErr(apiError(e2)); } finally { setBusy(false); }
+    e.preventDefault(); setErr(null);
+    if ((f.lat === '') !== (f.lng === '')) {
+      setErr({ message: '', fields: { gps: 'Enter both latitude and longitude, or leave both empty' } });
+      return;
+    }
+    setBusy(true);
+    try { await onSubmit(f); } catch (e2) { setErr(apiError(e2)); } finally { setBusy(false); }
   };
-  if (!open) return <div className="card-body" style={{ borderTop: '1px solid var(--border)' }}><button type="button" className="btn secondary sm" onClick={() => setOpen(true)}><Icon name="plus" size={14} /> Add field</button></div>;
+  const cls = (k) => `input ${err?.fields[k] ? 'invalid' : ''}`;
   return (
     <form className="card-body form" style={{ borderTop: '1px solid var(--border)' }} onSubmit={submit} noValidate>
       <div className="form-grid">
-        <FormField label="Division" error={err?.fields.division}><input className="input" value={f.division} onChange={(e) => setF({ ...f, division: e.target.value })} /></FormField>
-        <FormField label="Area (ha)" error={err?.fields.areaHa}><input className={`input ${err?.fields.areaHa ? 'invalid' : ''}`} inputMode="decimal" value={f.areaHa} onChange={(e) => setF({ ...f, areaHa: e.target.value })} /></FormField>
-        <FormField label="Variety" error={err?.fields.variety}><input className="input" value={f.variety} onChange={(e) => setF({ ...f, variety: e.target.value })} placeholder="e.g. TRI 2025" /></FormField>
+        <FormField label="Division / location" error={err?.fields.division}><input className={cls('division')} value={f.division} onChange={set('division')} placeholder="e.g. Upper slope" /></FormField>
+        <FormField label="Area (ha)" error={err?.fields.areaHa}><input className={cls('areaHa')} inputMode="decimal" value={f.areaHa} onChange={set('areaHa')} /></FormField>
+        <FormField label="Tea variety" error={err?.fields.variety}><input className={cls('variety')} value={f.variety} onChange={set('variety')} placeholder="e.g. TRI 2025" /></FormField>
+        <FormField label="GPS latitude" hint="Optional, e.g. 7.0263" error={gpsError(err, 'lat')}><input className={`input ${gpsError(err, 'lat') ? 'invalid' : ''}`} inputMode="decimal" value={f.lat} onChange={set('lat')} /></FormField>
+        <FormField label="GPS longitude" hint="Optional, e.g. 80.6873" error={gpsError(err, 'lng')}><input className={`input ${gpsError(err, 'lng') ? 'invalid' : ''}`} inputMode="decimal" value={f.lng} onChange={set('lng')} /></FormField>
       </div>
-      {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
-      <div className="row"><button type="button" className="btn secondary" onClick={() => setOpen(false)}>Cancel</button><button className="btn" disabled={busy}>Save field</button></div>
+      {err?.message && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+      <div className="row"><button type="button" className="btn secondary" onClick={onCancel}>Cancel</button><button className="btn" disabled={busy}>{submitLabel}</button></div>
     </form>
+  );
+}
+
+function AddField({ producerId, onAdded }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <div className="card-body" style={{ borderTop: '1px solid var(--border)' }}><button type="button" className="btn secondary sm" onClick={() => setOpen(true)}><Icon name="plus" size={14} /> Add field</button></div>;
+  return (
+    <FieldForm initial={emptyField} submitLabel="Save field" onCancel={() => setOpen(false)}
+      onSubmit={async (f) => { await api.post(`/producers/${producerId}/fields`, toBody(f)); setOpen(false); onAdded(); }} />
+  );
+}
+
+/** Field list. Owners (FRM) and Management can edit or deactivate; Collection Officers only view. */
+function FieldsTable({ fields, canEdit, onChanged }) {
+  const [editing, setEditing] = useState(null);
+  const [err, setErr] = useState(null);
+  const setStatus = async (f, status) => {
+    setErr(null);
+    try { onChanged((await api.patch(`/fields/${f._id}`, { status })).data); } catch (e) { setErr(apiError(e)); }
+  };
+  return (
+    <>
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>Field</th><th>Division</th><th>Variety</th><th className="num">Area (ha)</th><th>GPS</th><th>Status</th>{canEdit && <th />}</tr></thead>
+          <tbody>
+            {fields.map((f) => (
+              <tr key={f._id}>
+                <td className="mono">{f.code}</td><td>{f.division || '—'}</td><td>{f.variety || '—'}</td>
+                <td className="num">{f.areaHa.toFixed(3)}</td>
+                <td className="mono small nowrap">{f.gps ? `${f.gps.lat.toFixed(4)}, ${f.gps.lng.toFixed(4)}` : '—'}</td>
+                <td><StatusBadge status={f.status} /></td>
+                {canEdit && (
+                  <td className="nowrap">
+                    <button type="button" className="btn secondary sm" onClick={() => setEditing(f)}>Edit</button>{' '}
+                    {f.status === 'ACTIVE'
+                      ? <button type="button" className="btn secondary sm" onClick={() => setStatus(f, 'INACTIVE')}>Deactivate</button>
+                      : <button type="button" className="btn secondary sm" onClick={() => setStatus(f, 'ACTIVE')}>Reactivate</button>}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {err && <div className="card-body"><Alert>{err.message}</Alert></div>}
+      {editing && (
+        <FieldForm key={editing._id} initial={fromField(editing)} submitLabel={`Save ${editing.code}`} onCancel={() => setEditing(null)}
+          onSubmit={async (f) => { onChanged((await api.patch(`/fields/${editing._id}`, toBody(f, { edit: true }))).data); setEditing(null); }} />
+      )}
+    </>
+  );
+}
+
+/** Today in Sri Lanka as YYYY-MM-DD (default for the harvest date input). */
+const todayLk = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
+
+/** US-017 (ESPTSCMS-81): harvests on this producer's fields; FRM records their own, COL records on their behalf. */
+function HarvestsCard({ producer, canRecord }) {
+  const harvests = useFetch('/harvests', { producerId: producer._id, limit: 10 });
+  const activeFields = producer.fields.filter((f) => f.status === 'ACTIVE');
+  const [open, setOpen] = useState(false);
+  const empty = { fieldId: '', harvestDate: todayLk(), estimatedKg: '', notes: '' };
+  const [h, setH] = useState(empty);
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setH({ ...h, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr(null);
+    try {
+      await api.post('/harvests', {
+        ...h, fieldId: h.fieldId || activeFields[0]?._id,
+        estimatedKg: h.estimatedKg === '' ? undefined : Number(h.estimatedKg),
+      });
+      setH(empty); setOpen(false); harvests.reload();
+    } catch (e2) { setErr(apiError(e2)); } finally { setBusy(false); }
+  };
+  const cls = (k) => `input ${err?.fields[k] ? 'invalid' : ''}`;
+  const items = harvests.data?.items ?? [];
+
+  return (
+    <div className="card">
+      <div className="card-header"><h2>Harvests</h2>
+        {harvests.data && <span className="muted small">{harvests.data.total} recorded · {kg(harvests.data.totalEstimatedKg)} estimated</span>}
+      </div>
+      {harvests.loading && !harvests.data ? <Loading /> : harvests.error ? <div className="card-body"><Alert>{harvests.error.message}</Alert></div> : items.length ? (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Date</th><th>Field</th><th className="num">Estimated</th><th>Entered by</th><th>Notes</th></tr></thead>
+            <tbody>
+              {items.map((x) => (
+                <tr key={x._id}>
+                  <td className="nowrap">{date(x.harvestDate)}</td>
+                  <td className="mono small">{x.field?.code}</td>
+                  <td className="num">{kg(x.estimatedKg)}</td>
+                  <td>{x.enteredBy?.fullName}{x.onBehalf && <span className="muted small"> (on behalf)</span>}</td>
+                  <td className="small">{x.notes || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <Empty title="No harvests recorded" />}
+
+      {canRecord && (activeFields.length === 0 ? (
+        <div className="card-body muted small" style={{ borderTop: '1px solid var(--border)' }}>Add an active field before recording a harvest.</div>
+      ) : !open ? (
+        <div className="card-body" style={{ borderTop: '1px solid var(--border)' }}>
+          <button type="button" className="btn secondary sm" onClick={() => setOpen(true)}><Icon name="plus" size={14} /> Record harvest</button>
+        </div>
+      ) : (
+        <form className="card-body form" style={{ borderTop: '1px solid var(--border)' }} onSubmit={submit} noValidate>
+          <div className="form-grid">
+            <FormField label="Field" htmlFor="h-field" error={err?.fields.fieldId}>
+              <select id="h-field" className={cls('fieldId')} value={h.fieldId || activeFields[0]._id} onChange={set('fieldId')}>
+                {activeFields.map((f) => <option key={f._id} value={f._id}>{f.code}{f.division ? ` – ${f.division}` : ''}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Harvest date" htmlFor="h-date" error={err?.fields.harvestDate}>
+              <input id="h-date" type="date" className={cls('harvestDate')} value={h.harvestDate} onChange={set('harvestDate')} />
+            </FormField>
+            <FormField label="Estimated quantity (kg)" htmlFor="h-kg" error={err?.fields.estimatedKg}>
+              <input id="h-kg" className={cls('estimatedKg')} inputMode="decimal" value={h.estimatedKg} onChange={set('estimatedKg')} placeholder="e.g. 85" />
+            </FormField>
+            <FormField label="Notes" htmlFor="h-notes" error={err?.fields.notes}>
+              <input id="h-notes" className={cls('notes')} value={h.notes} onChange={set('notes')} placeholder="Optional" />
+            </FormField>
+          </div>
+          {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+          <div className="row">
+            <button type="button" className="btn secondary" onClick={() => { setOpen(false); setErr(null); }}>Cancel</button>
+            <button className="btn" disabled={busy}>Save harvest</button>
+          </div>
+        </form>
+      ))}
+    </div>
   );
 }
