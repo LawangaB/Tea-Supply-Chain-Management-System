@@ -111,3 +111,78 @@ export const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+// --- Green-leaf inspection parameters / grading rules: US-027 (ESPTSCMS-87, ESPTSCMS-180) ---
+// Mirrors the inspection_parameter CHECKs (each min <= max, deduction_pct 0..100) and adds: standard and
+// adjustment ranges lie inside the allowed range; a deduction % is required when an adjustment range is set.
+
+/** Clock skew allowed when "now" is picked in the browser as an effective date. */
+export const EFFECTIVE_PAST_TOLERANCE_MS = 5 * 60 * 1000;
+const notPast = (d) => d === null || d === undefined || d.getTime() >= Date.now() - EFFECTIVE_PAST_TOLERANCE_MS;
+const effectiveDate = z.preprocess((v) => (v === '' ? null : v),
+  z.coerce.date({ message: 'Invalid effective date' }).nullable().optional())
+  .refine(notPast, 'Effective date cannot be in the past');
+
+const measure = (label) => z.number({ message: `${label} must be a number` })
+  .finite(`${label} must be a number`).gt(-1e9, `${label} is too small`).lt(1e9, `${label} is too large`)
+  .nullable().optional();
+
+const LEAF_PARAM_PAIRS = [['allowedMin', 'allowedMax', 'Allowed'], ['standardMin', 'standardMax', 'Standard'],
+  ['adjustmentMin', 'adjustmentMax', 'Adjustment']];
+const isSet = (v) => v !== null && v !== undefined;
+
+/** Cross-field rules; used on create and on a draft's values merged with the changes (PATCH). */
+export function checkLeafParameter(v, ctx) {
+  for (const [lo, hi, label] of LEAF_PARAM_PAIRS) {
+    if (isSet(v[lo]) && isSet(v[hi]) && v[lo] > v[hi]) {
+      ctx.addIssue({ code: 'custom', path: [hi], message: `${label} max must be greater than or equal to ${label.toLowerCase()} min` });
+    }
+  }
+  for (const [lo, hi, label] of LEAF_PARAM_PAIRS.slice(1)) {
+    for (const k of [lo, hi]) {
+      if (!isSet(v[k])) continue;
+      if (isSet(v.allowedMin) && v[k] < v.allowedMin) {
+        ctx.addIssue({ code: 'custom', path: [k], message: `${label} range must be inside the allowed range (min ${v.allowedMin})` });
+      } else if (isSet(v.allowedMax) && v[k] > v.allowedMax) {
+        ctx.addIssue({ code: 'custom', path: [k], message: `${label} range must be inside the allowed range (max ${v.allowedMax})` });
+      }
+    }
+  }
+  if ((isSet(v.adjustmentMin) || isSet(v.adjustmentMax)) && !isSet(v.deductionPct)) {
+    ctx.addIssue({ code: 'custom', path: ['deductionPct'], message: 'Deduction % is required when an adjustment range is set' });
+  }
+}
+
+const leafParameterShape = {
+  code: z.string({ message: 'Code is required' }).trim().toUpperCase()
+    .min(1, 'Code is required').max(30, 'Code can be at most 30 characters')
+    .regex(/^[A-Z0-9][A-Z0-9_-]*$/, 'Use letters, digits, "-" or "_" (e.g. FINE_LEAF)'),
+  name: z.string({ message: 'Name is required' }).trim().min(1, 'Name is required').max(80, 'Name can be at most 80 characters'),
+  unitCode: z.string({ message: 'Unit is required' }).trim().min(1, 'Unit is required').max(20, 'Unit can be at most 20 characters'),
+  allowedMin: measure('Allowed min'),
+  allowedMax: measure('Allowed max'),
+  standardMin: measure('Standard min'),
+  standardMax: measure('Standard max'),
+  adjustmentMin: measure('Adjustment min'),
+  adjustmentMax: measure('Adjustment max'),
+  deductionPct: z.number({ message: 'Deduction % must be a number' })
+    .min(0, 'Deduction % must be between 0 and 100').max(100, 'Deduction % must be between 0 and 100').nullable().optional(),
+  isRequired: z.boolean({ message: 'Required must be true or false' }).optional(),
+  /** The effective date the Quality Officer proposes; Management confirms or changes it on approval. */
+  effectiveFrom: effectiveDate,
+};
+
+/** POST /leaf-quality/parameters – a new parameter (v1) or a new version of an existing code. */
+export const leafParameterSchema = z.object(leafParameterShape).superRefine(checkLeafParameter);
+
+/** PATCH /leaf-quality/parameters/:id – any subset of the values of a DRAFT; the code cannot change. */
+export const leafParameterPatchSchema = z.strictObject(
+  Object.fromEntries(Object.entries(leafParameterShape).filter(([k]) => k !== 'code').map(([k, s]) => [k, s.optional()])),
+  { error: (iss) => (iss.code === 'unrecognized_keys' ? `${iss.keys.join(', ')} cannot be changed on a draft` : undefined) },
+).refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Nothing to update' });
+
+export const approveLeafParameterSchema = z.object({ effectiveFrom: effectiveDate });
+
+export const rejectLeafParameterSchema = z.object({
+  reason: z.string({ message: 'A reason is required' }).trim().min(3, 'A reason is required').max(300, 'Reason can be at most 300 characters'),
+});

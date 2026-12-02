@@ -48,6 +48,9 @@ export const PERMISSIONS = {
   // Incoming leaf quality – US-024/025 (ESPTSCMS-85): QO inspects and decides; MGT, FAC, COL view
   'leafquality:read': { MGT: 'all', QO: 'all', FAC: 'all', COL: 'all' },
   'leafquality:decide': { QO: 'all' },
+  // US-027 (ESPTSCMS-87, matrix M4-R4): QO proposes / edits draft grading rules; MGT approves or rejects them
+  'leafquality:configure': { QO: 'all' },
+  'leafquality:approve': { MGT: 'all' },
 
   // Management dashboard (totals)
   'dashboard:read': { MGT: 'all' },
@@ -80,6 +83,7 @@ export const MENU = [
   { key: 'producers', label: 'Producers', path: '/producers', permission: 'producer:read' },
   { key: 'collections', label: 'Collections', path: '/collections', permission: 'collection:read' },
   { key: 'leaf-quality', label: 'Leaf Quality', path: '/leaf-quality', permission: 'leafquality:read' },
+  { key: 'leaf-quality-rules', label: 'Leaf Quality Rules', path: '/leaf-quality/rules', permission: 'leafquality:read' },
   { key: 'processing', label: 'Processing', path: '/processing', sprint: 3, roles: ['MGT', 'FAC'] },
   { key: 'finished-quality', label: 'Finished Quality', path: '/finished-quality', sprint: 3, roles: ['MGT', 'QO'] },
   { key: 'traceability', label: 'Traceability', path: '/traceability', sprint: 4, roles: ['ADM', 'MGT', 'FAC', 'QO', 'WH', 'BUY'] },

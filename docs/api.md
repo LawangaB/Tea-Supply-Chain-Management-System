@@ -103,6 +103,16 @@ Receipt shape:
 | POST | `/leaf-quality/assess` | QO | `{ results: { <parameterId>: value } }` → `{ decision, deductionPct, findings, results }`. Suggestion only, nothing saved. |
 | POST | `/leaf-quality/batches/:id/decision` | QO | `{ results: { <parameterId>: value }, decision?, deductionPct?, reason?, notes? }` → `201` batch + inspection + `suggested`. Rule: all readings within standard → `ACCEPTED`; outside standard but within the adjustment range → `ACCEPTED_WITH_ADJUSTMENT` (parameter deductions add up); outside both → `REJECTED`. A missing reading or one outside the allowed range → 400 on `results.<CODE>`. `decision` overrides the suggestion and then needs `reason` (400). Adjustment needs `deductionPct` (0 < x < 100, defaults to the suggested one). Accepted kg = received kg (or net kg) × (1 − deduction); rejected = 0; it becomes the batch's `acceptedKg` and `availableKg`. Batch moves to `ACCEPTED` / `ADJUSTED` / `REJECTED` in the same transaction as the inspection; an already decided batch → 409; no approved parameters → 409. `reason` defaults to the out-of-standard readings. Audited as `LEAF_QUALITY_DECIDED`. |
 
+### Inspection parameters & grading rules – US-027 (ESPTSCMS-87)
+Green-leaf `InspectionParameter` rows, versioned by `code`. A change is a new row (version max + 1) saved as `DRAFT`; `ACTIVE` / `REJECTED` / `RETIRED` rows are never edited, so past inspections keep their version. Drafts are never used by `GET /parameters`, `/assess` or `/decision`.
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/leaf-quality/parameters/versions?code=&status=` | MGT, QO, FAC, COL | Every version, newest first per code: `{ items: [{ _id, code, version, name, unit, isRequired, allowed, standard, adjustment, deductionPct, status, effectiveFrom, inForce, createdBy, createdAt, approvedBy, approvedAt, rejectionReason }], total }`. `inForce` = the version inspections use now |
+| POST | `/leaf-quality/parameters` | QO | `{ code, name, unitCode, allowedMin?, allowedMax?, standardMin?, standardMax?, adjustmentMin?, adjustmentMax?, deductionPct?, isRequired?, effectiveFrom? }` → `201` `DRAFT` (new code = v1, existing code = next version). 400: each min ≤ max, standard/adjustment inside allowed, `deductionPct` 0..100 and required with an adjustment range, unit must exist, `effectiveFrom` (proposed) not in the past. 409: the code already has an open draft. Audited `LEAF_PARAMETER_PROPOSED` |
+| PATCH | `/leaf-quality/parameters/:id` | QO | Any of the fields above except `code`, on a `DRAFT` only (409 otherwise); ranges re-checked on the merged values. Audited `LEAF_PARAMETER_EDITED` |
+| POST | `/leaf-quality/parameters/:id/approve` | MGT | `{ effectiveFrom? }` (default: the proposed date if still ahead, else now; never in the past) → `ACTIVE` with approver + time. Not by the user who proposed it (403). Effective now: older `ACTIVE` versions of the code become `RETIRED` in the same transaction. Audited `LEAF_PARAMETER_APPROVED` |
+| POST | `/leaf-quality/parameters/:id/reject` | MGT | `{ reason }` (3–300 chars) → `REJECTED` ("Return to QO"). Audited `LEAF_PARAMETER_REJECTED` |
+
 ### Dashboard – ESPTSCMS-145
 | GET | `/dashboard/today` | MGT | `{ date, totalNetKg, collectionsCount, producersSupplied, pendingProducers, verifiedProducers, byCentre: [{ centre, netKg, count }], recent: [...] }` |
 |---|---|---|---|
