@@ -85,3 +85,39 @@ export function producerOut(p) {
     updatedAt: p.updatedAt,
   };
 }
+
+const person = (u) => (u ? { _id: u.id, fullName: u.fullName } : null);
+
+/** US-019 collection request with its producer, field, harvest, schedule and transport job (whatever was included). */
+export function collectionRequestOut(r) {
+  if (!r) return r;
+  const job = r.transportJob;
+  return {
+    _id: r.id,
+    requestNo: r.requestNo,
+    status: r.status,
+    preferredDate: dayOut(r.preferredDate),
+    estimatedKg: num(r.estimatedKg) ?? null,
+    notes: r.notes,
+    producer: r.producer ? { _id: r.producer.id, code: r.producer.code, fullName: r.producer.fullName } : r.producerId,
+    field: r.field ? { _id: r.field.id, code: r.field.code, division: r.field.division } : (r.fieldId ?? null),
+    harvest: r.harvest
+      ? { _id: r.harvest.id, harvestDate: dayOut(r.harvest.harvestDate), estimatedKg: num(r.harvest.estimatedKg) }
+      : (r.harvestId ?? null),
+    requestedBy: r.requestedBy ? person(r.requestedBy) : r.requestedById,
+    scheduledAt: r.scheduledAt,
+    route: r.route ? { _id: r.route.id, code: r.route.code, name: r.route.name } : (r.routeId ?? null),
+    officer: r.assignedOfficer ? person(r.assignedOfficer) : (r.assignedOfficerId ?? null),
+    scheduledBy: r.scheduledBy ? person(r.scheduledBy) : (r.scheduledById ?? null),
+    transportJob: job
+      ? {
+        _id: job.id, jobNo: job.jobNo, status: job.status, scheduledAt: job.scheduledAt,
+        transporter: job.transporter ? { _id: job.transporter.id, code: job.transporter.code, name: job.transporter.name } : job.transporterId,
+      }
+      : (r.transportJobId ?? null),
+    collection: r.collection ? { _id: r.collection.id, receiptNo: r.collection.receiptNo } : null,
+    cancelReason: r.cancelReason,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  };
+}

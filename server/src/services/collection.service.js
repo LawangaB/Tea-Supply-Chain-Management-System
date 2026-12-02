@@ -24,7 +24,7 @@ export async function currentPurchasePrice(at = new Date(), db = prisma) {
  * row lock (services/counter.js) and can never get the same receipt or batch number; the unique
  * constraints on receipt_no and batch_code back this up.
  */
-export async function recordCollection({ req, producer, field, grossKg, tareKg, collectedAt }) {
+export async function recordCollection({ req, producer, field, grossKg, tareKg, collectedAt, requestId }) {
   computeNetKg(grossKg, tareKg); // validates (throws WeightError with field messages)
   // Stored at gram precision (numeric(10,3)); compute net from the stored values so it always
   // satisfies the database CHECK net_kg = round(gross_kg - tare_kg, 3).
@@ -41,6 +41,15 @@ export async function recordCollection({ req, producer, field, grossKg, tareKg, 
     const receiptNo = formatReceiptNo(await nextSeq('RC', tx));
     const batchCode = formatBatchCode(at, await nextSeq(batchCounterKey(at), tx));
 
+    // US-019: the request this collection fulfils becomes COLLECTED (conditional: only if still open).
+    if (requestId) {
+      const { count } = await tx.collectionRequest.updateMany({
+        where: { id: requestId, producerId: producer.id, status: { in: ['REQUESTED', 'SCHEDULED'] } },
+        data: { status: 'COLLECTED' },
+      });
+      if (count !== 1) throw ApiError.badRequest('Validation failed', [{ field: 'requestId', message: 'Collection request is no longer open' }]);
+    }
+
     const collection = await tx.collection.create({
       data: {
         receiptNo,
@@ -54,6 +63,7 @@ export async function recordCollection({ req, producer, field, grossKg, tareKg, 
         netKg,
         purchasePriceId: price.id,
         pricePerKg: price.pricePerKg,
+        requestId: requestId ?? null,
       },
     });
     const batch = await tx.greenLeafBatch.create({
@@ -61,7 +71,7 @@ export async function recordCollection({ req, producer, field, grossKg, tareKg, 
     });
 
     await audit({ req, action: 'COLLECTION_CREATED', entityType: 'Collection', entityId: collection.id,
-      newValue: { receiptNo, batchCode, producer: producer.code, field: field.code, grossKg: gross, tareKg: tare, netKg }, tx });
+      newValue: { receiptNo, batchCode, producer: producer.code, field: field.code, grossKg: gross, tareKg: tare, netKg, requestId: requestId ?? null }, tx });
     return { collection, batch };
   }, TX_OPTIONS);
 }

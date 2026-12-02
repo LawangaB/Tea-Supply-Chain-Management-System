@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ROLE_CODES } from '../rules/permissions.js';
-import { FIELD_STATUSES, LEAF_DECISIONS, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
+import { COLLECTION_REQUEST_STATUSES, FIELD_STATUSES, LEAF_DECISIONS, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
 import { UUID_RE } from '../controllers/util.js';
 
 /** Record ids are UUIDs (Postgres). Same messages as the old ObjectId check. */
@@ -156,6 +156,8 @@ export const createCollectionSchema = z.object({
   grossKg: z.unknown(),
   tareKg: z.unknown(),
   collectedAt: z.coerce.date({ message: 'Invalid date/time' }).optional(),
+  /** US-019: the collection request this collection fulfils (moves it to COLLECTED). */
+  requestId: uuid('collection request').optional(),
 });
 
 export const listQuerySchema = z.object({
@@ -237,4 +239,48 @@ export const approveLeafParameterSchema = z.object({ effectiveFrom: effectiveDat
 
 export const rejectLeafParameterSchema = z.object({
   reason: z.string({ message: 'A reason is required' }).trim().min(3, 'A reason is required').max(300, 'Reason can be at most 300 characters'),
+});
+
+// --- Collection requests and scheduling: US-019 (ESPTSCMS-19, ESPTSCMS-41) ---
+// Mirrors the collection_request CHECKs (estimated_kg > 0, SCHEDULED needs scheduled_at, CANCELLED needs a reason).
+// The preferred-date window and "not in the past" for scheduledAt are checked in the controller (Sri Lanka time).
+
+export const createCollectionRequestSchema = z.object({
+  producerId: uuid('producer').optional(),
+  fieldId: uuid('field').optional(),
+  harvestId: uuid('harvest').optional(),
+  preferredDate: isoDay('Preferred date'),
+  estimatedKg: z.number({ message: 'Estimated quantity (kg) must be a number' })
+    .positive('Estimated quantity must be greater than 0')
+    .max(100000, 'Estimated quantity must be at most 100000 kg')
+    .optional(),
+  notes: optionalText(300),
+});
+
+export const scheduleCollectionRequestSchema = z.object({
+  scheduledAt: z.coerce.date({ message: 'Enter the collection date and time' }),
+  routeId: uuid('route').optional().or(z.literal('').transform(() => undefined)),
+  assignedOfficerId: uuid('officer').optional().or(z.literal('').transform(() => undefined)),
+  transporterId: uuid('transporter').optional().or(z.literal('').transform(() => undefined)),
+  notes: optionalText(300),
+}).superRefine((v, ctx) => {
+  if (!v.routeId && !v.assignedOfficerId) {
+    ctx.addIssue({ code: 'custom', path: ['routeId'], message: 'Select a route or a collection officer' });
+  }
+});
+
+export const cancelCollectionRequestSchema = z.object({
+  reason: z.string({ message: 'A reason is required' }).trim().min(3, 'A reason is required (at least 3 characters)')
+    .max(300, 'Reason can be at most 300 characters'),
+});
+
+export const listCollectionRequestsQuerySchema = z.object({
+  status: z.preprocess((v) => (typeof v === 'string' ? v.toUpperCase() : v),
+    z.enum(COLLECTION_REQUEST_STATUSES, { message: `Status must be one of ${COLLECTION_REQUEST_STATUSES.join(', ')}` }).optional()),
+  producerId: uuid('producer').optional(),
+  from: isoDay('From date').optional(),
+  to: isoDay('To date').optional(),
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
 });

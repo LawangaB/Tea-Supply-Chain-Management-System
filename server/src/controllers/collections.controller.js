@@ -59,8 +59,19 @@ export async function createCollection(req, res) {
   if (!field) throw ApiError.badRequest('Validation failed', [{ field: 'fieldId', message: 'Field does not belong to this producer' }]);
   if (field.status !== 'ACTIVE') throw ApiError.badRequest('Validation failed', [{ field: 'fieldId', message: 'Field is inactive' }]);
 
+  // US-019: the collection request this collection fulfils (same producer, still REQUESTED or SCHEDULED).
+  if (data.requestId) {
+    const request = await prisma.collectionRequest.findUnique({ where: { id: data.requestId } });
+    const problem = !request ? 'Collection request not found'
+      : request.producerId !== producer.id ? 'Collection request is for another producer'
+        : !['REQUESTED', 'SCHEDULED'].includes(request.status) ? `Collection request ${request.requestNo} is ${request.status.toLowerCase()}`
+          : null;
+    if (problem) throw ApiError.badRequest('Validation failed', [{ field: 'requestId', message: problem }]);
+  }
+
   const { collection } = await recordCollection({
     req, producer, field, grossKg: req.body.grossKg, tareKg: req.body.tareKg, collectedAt: data.collectedAt,
+    requestId: data.requestId,
   });
   const full = await prisma.collection.findUnique({ where: { id: collection.id }, include: INCLUDE });
   res.status(201).json(toReceipt(full));
