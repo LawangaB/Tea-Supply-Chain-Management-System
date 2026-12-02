@@ -32,3 +32,10 @@ export function todayRange(now = new Date()) {
   const start = new Date(`${year}-${month}-${day}T00:00:00+05:30`);
   return { start, end: new Date(start.getTime() + 24 * 60 * 60 * 1000) };
 }
+
+export const REQUEST_NO_RE = /^CR-\d{5,}$/;
+export const JOB_NO_RE = /^TJ-\d{5,}$/;
+/** CR-NNNNN – collection request (US-019) */
+export const formatRequestNo = (seq) => `CR-${String(seq).padStart(5, '0')}`;
+/** TJ-NNNNN – transport job */
+export const formatJobNo = (seq) => `TJ-${String(seq).padStart(5, '0')}`;

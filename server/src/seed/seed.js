@@ -28,6 +28,16 @@ const CENTRES = [
   { code: 'HAN', name: 'Hantane', district: 'Kandy' },
 ];
 
+/** Collection routes (US-019): two active routes per centre. */
+export const ROUTES = [
+  { code: 'GAL-R1', name: 'Galaha North', centre: 'GAL' },
+  { code: 'GAL-R2', name: 'Galaha South', centre: 'GAL' },
+  { code: 'PUS-R1', name: 'Pussellawa East', centre: 'PUS' },
+  { code: 'PUS-R2', name: 'Pussellawa West', centre: 'PUS' },
+  { code: 'HAN-R1', name: 'Hantane Upper', centre: 'HAN' },
+  { code: 'HAN-R2', name: 'Hantane Lower', centre: 'HAN' },
+];
+
 /**
  * Approved green-leaf inspection parameters (US-024/025). standard = Accepted; adjustment = Accepted with
  * adjustment (deductionPct off the weight); outside both = Rejected; outside allowed = invalid reading.
@@ -144,6 +154,18 @@ export async function seed({ log = () => {} } = {}) {
   });
   log('Centres: 3, producer org: 1, green-leaf price: LKR 245/kg (v1, APPROVED)');
 
+  const routes = {};
+  for (const r of ROUTES) {
+    routes[r.code] = await prisma.collectionRoute.create({ data: { code: r.code, name: r.name, centreId: centres[r.centre].id } });
+  }
+  const transporter = await prisma.transporter.create({
+    data: {
+      code: 'TRP-001', name: 'Mahesh Transport Services', companyName: 'Mahesh Transport Services', phone: '0772345678',
+      userId: users.TRN.id,
+    },
+  });
+  log(`Collection routes: ${ROUTES.length}, transporter: ${transporter.code} (linked to the TRN demo user)`);
+
   await prisma.unit.create({ data: { code: '%', name: 'Percent' } });
   const leafParameters = {};
   for (const p of LEAF_PARAMETERS) {
@@ -187,5 +209,5 @@ export async function seed({ log = () => {} } = {}) {
   }
   log(`Collections: ${HISTORY.length} with green-leaf batch IDs`);
 
-  return { users, centres, org, price, producers, fields, leafParameters };
+  return { users, centres, org, price, producers, fields, leafParameters, routes, transporter };
 }

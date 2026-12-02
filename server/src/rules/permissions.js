@@ -52,6 +52,13 @@ export const PERMISSIONS = {
   'collection:read': { ADM: 'all', MGT: 'all', FRM: 'own', COL: 'all', FAC: 'all', QO: 'all' },
   'collection:create': { COL: 'all' },
 
+  // Request and schedule a green-leaf collection – US-019 (ESPTSCMS-19). FRM requests for their own producer,
+  // COL requests on a farmer's behalf and schedules; TRN sees only the jobs assigned to them; MGT views.
+  // 'own' = FRM: requests of their producer; TRN: requests whose transport job is assigned to their transporter.
+  'collectionrequest:read': { MGT: 'all', COL: 'all', FRM: 'own', TRN: 'own' },
+  'collectionrequest:create': { FRM: 'own', COL: 'all' },
+  'collectionrequest:schedule': { COL: 'all' },
+
   // Issue / view collection receipt (MGT R, FRM R(own), COL CR)
   'receipt:read': { MGT: 'all', FRM: 'own', COL: 'all' },
 
@@ -87,6 +94,9 @@ export const PERMISSION_INFO = {
   'producer:verify': { module: 'Producers', description: 'Verify or reject producers', sensitive: true },
   'collection:read': { module: 'Collections', description: 'View green-leaf collections' },
   'collection:create': { module: 'Collections', description: 'Record collections (weighing)' },
+  'collectionrequest:read': { module: 'Collections', description: 'View collection requests and assigned collection jobs' },
+  'collectionrequest:create': { module: 'Collections', description: 'Request a green-leaf collection or cancel a request' },
+  'collectionrequest:schedule': { module: 'Collections', description: 'Schedule collections: date, route, officer and transporter' },
   'receipt:read': { module: 'Collections', description: 'View / print collection receipts' },
   'batch:read': { module: 'Collections', description: 'View green-leaf batch IDs' },
   'leafquality:read': { module: 'Leaf quality', description: 'View incoming leaf inspections and grading rules' },
@@ -131,6 +141,7 @@ export const MENU = [
   { key: 'dashboard', label: 'Dashboard', path: '/', always: true },
   { key: 'producers', label: 'Producers', path: '/producers', permission: 'producer:read' },
   { key: 'collections', label: 'Collections', path: '/collections', permission: 'collection:read' },
+  { key: 'collection-requests', label: 'Collection Requests', path: '/collection-requests', permission: 'collectionrequest:read' },
   { key: 'leaf-quality', label: 'Leaf Quality', path: '/leaf-quality', permission: 'leafquality:read' },
   { key: 'leaf-quality-rules', label: 'Leaf Quality Rules', path: '/leaf-quality/rules', permission: 'leafquality:read' },
   { key: 'processing', label: 'Processing', path: '/processing', sprint: 3, roles: ['MGT', 'FAC'] },

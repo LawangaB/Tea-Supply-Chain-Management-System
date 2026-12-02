@@ -175,6 +175,8 @@ describe('schema and app stay in sync', () => {
     expect(Object.values($Enums.LeafDecision)).toEqual(enums.LEAF_DECISIONS);
     expect(Object.values($Enums.PriceType)).toEqual(enums.PRICE_TYPES);
     expect(Object.values($Enums.PriceStatus)).toEqual(enums.PRICE_STATUSES);
+    expect(Object.values($Enums.CollectionRequestStatus)).toEqual(enums.COLLECTION_REQUEST_STATUSES);
+    expect(Object.values($Enums.TransportJobStatus)).toEqual(enums.TRANSPORT_JOB_STATUSES);
   });
 
   it('passwordHash is never returned unless asked for', async () => {

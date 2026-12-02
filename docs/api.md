@@ -81,7 +81,7 @@ Every error has the same shape:
 ### Collections – US-020/021/022 (ESPTSCMS-20, -83, -84)
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| POST | `/collections` | COL | `{ producerId, fieldId, grossKg, tareKg, collectedAt? }` → `201` receipt (below) |
+| POST | `/collections` | COL | `{ producerId, fieldId, grossKg, tareKg, collectedAt?, requestId? }` → `201` receipt (below) |
 | GET | `/collections?q=&producerId=&today=true&mine=true&from=&to=&page=&limit=` | ADM, MGT, COL, FAC, QO, FRM (own) | `{ items, total, totalNetKg, page, limit }`. `batchCode` is omitted for roles that can't view batch IDs (FRM). |
 | GET | `/collections/:id/receipt` | MGT, COL, FRM (own) | Receipt (below) |
 
@@ -96,6 +96,9 @@ Rules for `POST /collections`:
   `GL-YYYY-MM-NNNN` (an atomic `INSERT … ON CONFLICT DO UPDATE … RETURNING` counter per month, plus unique constraints), and
   creates the `Collection` and its `GreenLeafBatch` (status `IN_TRANSIT`). It also stores the APPROVED green-leaf price version
   used and writes an `AuditLog` entry. If any step fails, nothing is saved and the numbers are not used up (no gaps).
+- `requestId` (US-019, optional): the collection request this collection fulfils. It must be the same producer's and still
+  `REQUESTED` or `SCHEDULED` (400 on `requestId` otherwise). In the same transaction the request moves to `COLLECTED` and
+  `Collection.requestId` links them.
 
 Receipt shape:
 
@@ -106,6 +109,18 @@ Receipt shape:
   "centre": { "code": "GAL", "name": "Galaha" }, "collector": { "id": "…", "fullName": "Pradeep Kumara" },
   "collectedAt": "2026-11-06T03:15:00.000Z", "grossKg": 438, "tareKg": 26, "netKg": 412 }
 ```
+
+### Collection requests – US-019 (ESPTSCMS-19)
+`REQUESTED → SCHEDULED → COLLECTED`, or `CANCELLED`. "Own" scope: FRM = requests of their own producer; TRN = requests whose
+transport job is assigned to their transporter (a user with both roles sees either).
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/collection-requests?status=&producerId=&from=&to=&q=&page=&limit=` | MGT, COL, FRM (own), TRN (own) | `{ items, total, page, limit }`. Open requests by `preferredDate` ascending, `SCHEDULED` by `scheduledAt`, closed ones newest first. `from`/`to` filter the preferred date; `q` matches the request no. and producer code/name. Item: `{ _id, requestNo, status, preferredDate, estimatedKg, notes, producer, field, harvest, requestedBy, scheduledAt, route, officer, scheduledBy, transportJob: { _id, jobNo, status, scheduledAt, transporter }, collection: { _id, receiptNo }, cancelReason }` |
+| GET | `/collection-requests/:id` | MGT, COL, FRM (own), TRN (own) | One request; 403 outside the user's scope |
+| GET | `/collection-requests/options` | COL | `{ routes (active, with centre), officers (ACTIVE users with COL), transporters (active) }` for the schedule form |
+| POST | `/collection-requests` | FRM (own), COL | `{ producerId?, fieldId?, harvestId?, preferredDate: 'YYYY-MM-DD', estimatedKg?, notes? }` → `201` `REQUESTED`, `requestNo` `CR-NNNNN`. FRM: defaults to their producer, another one → 403; COL must give `producerId`. Producer must be VERIFIED (409 `PRODUCER_NOT_VERIFIED`). `harvestId` must be the producer's; field and kg default from it. Field must be the producer's and active. `preferredDate` today … +30 days (Sri Lanka time). `0 < estimatedKg ≤ 100000`. Another open request for the same harvest → 409. Audited `COLLECTION_REQUESTED` |
+| POST | `/collection-requests/:id/schedule` | COL | `{ scheduledAt, routeId?, assignedOfficerId?, transporterId?, notes? }` → `SCHEDULED`. Needs a route or an officer (400). `scheduledAt` not in the past; route active; officer an ACTIVE COL user; transporter active. From `REQUESTED` or `SCHEDULED` (reschedule), otherwise 409; a concurrent change → 409. With a transporter a `TransportJob` (`COLLECTION`, `ASSIGNED`, `TJ-NNNNN`) is created and linked; on reschedule it gets the new time while the same transporter has it `ASSIGNED`, otherwise it is cancelled (and a new one created). Audited `COLLECTION_SCHEDULED` / `COLLECTION_RESCHEDULED` with old and new values (incl. `notes`) |
+| POST | `/collection-requests/:id/cancel` | FRM (own, `REQUESTED` only), COL (`REQUESTED` or `SCHEDULED`) | `{ reason }` (3–300) → `CANCELLED`; an `ASSIGNED` transport job is cancelled too. Audited `COLLECTION_REQUEST_CANCELLED` |
 
 ### Incoming leaf quality – US-025 (ESPTSCMS-85)
 | Method | Path | Who | Notes |
