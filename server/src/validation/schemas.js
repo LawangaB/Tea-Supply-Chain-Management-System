@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ROLE_CODES } from '../rules/permissions.js';
-import { FIELD_STATUSES, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
+import { FIELD_STATUSES, LEAF_DECISIONS, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
 import { UUID_RE } from '../controllers/util.js';
 
 /** Record ids are UUIDs (Postgres). Same messages as the old ObjectId check. */
@@ -45,6 +45,23 @@ export const rolePermissionsSchema = z.object({
   grants: z.record(z.string(), z.enum(['ALL', 'OWN'], { message: 'Scope must be ALL or OWN' }),
     { message: 'Grants are required' }),
   reason: optionalText(300),
+});
+
+/** US-025: measured values keyed by inspection parameter id. Ranges are checked against the parameters. */
+const leafResults = z.record(uuid('parameter'), z.union([z.number(), z.string(), z.null()]),
+  { message: 'Enter the measured values' });
+
+export const assessLeafSchema = z.object({ results: leafResults });
+
+/** US-025 (ESPTSCMS-85): decide Accepted / Accepted with adjustment / Rejected. */
+export const leafDecisionSchema = z.object({
+  results: leafResults,
+  decision: z.enum(LEAF_DECISIONS, { message: 'Select Accepted, Accepted with adjustment or Rejected' }).optional(),
+  deductionPct: z.number({ message: 'Deduction must be a number' })
+    .gt(0, 'Deduction must be greater than 0 %').lt(100, 'Deduction must be less than 100 % (use Rejected instead)')
+    .optional(),
+  reason: optionalText(500),
+  notes: optionalText(500),
 });
 
 export const updateUserSchema = z.object({

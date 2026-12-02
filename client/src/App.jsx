@@ -12,6 +12,8 @@ import RecordCollection from './pages/RecordCollection.jsx';
 import Receipt from './pages/Receipt.jsx';
 import Users from './pages/Users.jsx';
 import Roles from './pages/Roles.jsx';
+import LeafQuality from './pages/LeafQuality.jsx';
+import LeafQualityRules from './pages/LeafQualityRules.jsx';
 import ComingSoon from './pages/ComingSoon.jsx';
 import Forbidden from './pages/Forbidden.jsx';
 import NotFound from './pages/NotFound.jsx';
