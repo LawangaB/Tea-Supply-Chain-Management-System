@@ -12,6 +12,8 @@ const ROUTES = [
   ['get', '/api/v1/users', 'user:read'],
   ['post', '/api/v1/users', 'user:create'],
   ['patch', `/api/v1/users/${MISSING}`, 'user:update'],
+  ['get', '/api/v1/roles', 'role:read'],
+  ['put', '/api/v1/roles/QO/permissions', 'role:update'],
   ['get', '/api/v1/producers', 'producer:read'],
   ['post', '/api/v1/producers', 'producer:create'],
   ['get', `/api/v1/producers/${MISSING}`, 'producer:read'],

@@ -37,6 +37,16 @@ export const createUserSchema = z.object({
   roles,
 });
 
+/**
+ * US-002/008 (ESPTSCMS-74): the complete set of grants for one role, e.g. { "producer:read": "OWN" }.
+ * Actions left out are not granted. ASSIGNED is not offered yet (no controller applies it).
+ */
+export const rolePermissionsSchema = z.object({
+  grants: z.record(z.string(), z.enum(['ALL', 'OWN'], { message: 'Scope must be ALL or OWN' }),
+    { message: 'Grants are required' }),
+  reason: optionalText(300),
+});
+
 export const updateUserSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
   phone,

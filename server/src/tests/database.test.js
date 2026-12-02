@@ -167,6 +167,7 @@ describe('schema and app stay in sync', () => {
   it('JS enum lists match the Postgres enums', () => {
     expect(Object.values($Enums.Role)).toEqual(ROLE_CODES);
     expect(Object.values($Enums.UserStatus)).toEqual(enums.USER_STATUSES);
+    expect(Object.values($Enums.PermissionScope)).toEqual(enums.PERMISSION_SCOPES);
     expect(Object.values($Enums.ProducerType)).toEqual(enums.PRODUCER_TYPES);
     expect(Object.values($Enums.VerificationStatus)).toEqual(enums.VERIFICATION_STATUSES);
     expect(Object.values($Enums.FieldStatus)).toEqual(enums.FIELD_STATUSES);

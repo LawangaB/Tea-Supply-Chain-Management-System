@@ -11,6 +11,7 @@ import Collections from './pages/Collections.jsx';
 import RecordCollection from './pages/RecordCollection.jsx';
 import Receipt from './pages/Receipt.jsx';
 import Users from './pages/Users.jsx';
+import Roles from './pages/Roles.jsx';
 import ComingSoon from './pages/ComingSoon.jsx';
 import Forbidden from './pages/Forbidden.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -42,6 +43,7 @@ export default function App() {
               <Route path="collections/new" element={<RequirePermission action="collection:create"><RecordCollection /></RequirePermission>} />
               <Route path="collections/:id/receipt" element={<RequirePermission action="receipt:read"><Receipt /></RequirePermission>} />
               <Route path="users" element={<RequirePermission action="user:read"><Users /></RequirePermission>} />
+              <Route path="roles" element={<RequirePermission action="role:read"><Roles /></RequirePermission>} />
               {PLACEHOLDER_PATHS.map((p) => <Route key={p} path={p} element={<Placeholder />} />)}
               <Route path="*" element={<NotFound />} />
             </Route>
