@@ -121,3 +121,49 @@ export function collectionRequestOut(r) {
     updatedAt: r.updatedAt,
   };
 }
+
+// US-023 (ESPTSCMS-21)
+const brief = (u) => (u ? { _id: u.id, fullName: u.fullName } : null);
+const producerBrief = (p) => (p ? { _id: p.id, code: p.code, fullName: p.fullName } : null);
+
+/** A green-leaf batch waiting at (or arriving at) the factory, with what the receiving page needs. */
+export function incomingBatchOut(b) {
+  if (!b) return b;
+  const c = b.collection;
+  return {
+    _id: b.id,
+    batchCode: b.batchCode,
+    status: b.status,
+    netKg: num(b.netKg),
+    receiptNo: c?.receiptNo ?? null,
+    collectedAt: c?.collectedAt ?? null,
+    producer: producerBrief(c?.producer),
+    field: c?.field ? { _id: c.field.id, code: c.field.code } : null,
+    centre: c?.centre ? { code: c.centre.code, name: c.centre.name } : null,
+  };
+}
+
+export function toleranceOut(t) {
+  return t ? { _id: t.id, type: t.type, version: t.version, value: num(t.value), isPercent: t.isPercent } : null;
+}
+
+/** US-023 factory receipt with its batch, factory, tolerance version and review. */
+export function factoryReceiptOut(r) {
+  if (!r) return r;
+  return {
+    _id: r.id,
+    batch: r.batch ? incomingBatchOut(r.batch) : r.batchId,
+    factory: r.factory ? { _id: r.factory.id, code: r.factory.code, name: r.factory.name } : r.factoryId,
+    receivedKg: num(r.receivedKg),
+    discrepancyKg: num(r.discrepancyKg),
+    discrepancyPct: num(r.discrepancyPct) ?? null,
+    tolerance: r.tolerance ? toleranceOut(r.tolerance) : (r.toleranceId ?? null),
+    isFlagged: r.isFlagged,
+    reviewStatus: r.reviewStatus,
+    reviewNote: r.reviewNote ?? null,
+    reviewedBy: r.reviewedBy ? brief(r.reviewedBy) : (r.reviewedById ?? null),
+    reviewedAt: r.reviewedAt ?? null,
+    receivedBy: r.receivedBy ? brief(r.receivedBy) : r.receivedById,
+    receivedAt: r.receivedAt,
+  };
+}

@@ -41,6 +41,12 @@ const ROUTES = [
   ['post', '/api/v1/leaf-quality/assess', 'leafquality:decide'],
   ['post', `/api/v1/leaf-quality/batches/${MISSING}/decision`, 'leafquality:decide'],
   ['get', '/api/v1/dashboard/today', 'dashboard:read'],
+  // US-023 (ESPTSCMS-21)
+  ['get', '/api/v1/factory-receipts/incoming', 'factoryreceipt:read'],
+  ['get', '/api/v1/factory-receipts/options', 'factoryreceipt:read'],
+  ['post', `/api/v1/factory-receipts/incoming/${MISSING}`, 'factoryreceipt:confirm'],
+  ['get', '/api/v1/factory-receipts', 'factoryreceipt:read'],
+  ['post', `/api/v1/factory-receipts/${MISSING}/resolve`, 'factoryreceipt:review'],
 ];
 
 describe('every protected route requires a session (401)', () => {

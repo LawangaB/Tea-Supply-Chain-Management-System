@@ -178,6 +178,22 @@ export async function seed({ log = () => {} } = {}) {
   }
   log(`Leaf quality parameters: ${LEAF_PARAMETERS.length} (ACTIVE)`);
 
+  // US-023 (ESPTSCMS-21): the factory that receives leaf batches and the receipt weight tolerance (v1, ACTIVE):
+  // a received weight more than 2 % away from the collected net weight is flagged for Management review.
+  // The seeded collections below already leave 10 IN_TRANSIT batches to receive.
+  const factory = await prisma.factory.create({
+    data: { code: 'GAL-F1', name: 'Galaha Tea Factory', address: 'Galaha Road, Galaha, Kandy' },
+  });
+  const receiptTolerance = await prisma.tolerance.create({
+    data: {
+      type: 'RECEIPT_WEIGHT', version: 1, value: 2, isPercent: true, status: 'ACTIVE',
+      description: 'Factory receipt weight vs collected net weight',
+      effectiveFrom: new Date('2026-01-01T00:00:00+05:30'),
+      createdById: users.MGT.id, approvedById: users.MGT.id, approvedAt: new Date(),
+    },
+  });
+  log(`Factory: ${factory.code}, receipt weight tolerance: ${Number(receiptTolerance.value)} % (v1, ACTIVE)`);
+
   const producers = {};
   const fields = {};
   for (const p of PRODUCERS) {
@@ -209,5 +225,5 @@ export async function seed({ log = () => {} } = {}) {
   }
   log(`Collections: ${HISTORY.length} with green-leaf batch IDs`);
 
-  return { users, centres, org, price, producers, fields, leafParameters, routes, transporter };
+  return { users, centres, org, price, producers, fields, leafParameters, routes, transporter, factory, receiptTolerance }; // US-023: factory, receiptTolerance
 }
