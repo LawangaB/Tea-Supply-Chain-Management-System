@@ -59,6 +59,12 @@ export const PERMISSIONS = {
   'collectionrequest:create': { FRM: 'own', COL: 'all' },
   'collectionrequest:schedule': { COL: 'all' },
 
+  // US-023 (ESPTSCMS-21): confirm factory receipt of a leaf batch. FAC views and confirms; MGT views and
+  // resolves flagged receipts; ADM views (same as batch:read). WH and everyone else: no access.
+  'factoryreceipt:read': { ADM: 'all', MGT: 'all', FAC: 'all' },
+  'factoryreceipt:confirm': { FAC: 'all' },
+  'factoryreceipt:review': { MGT: 'all' },
+
   // Issue / view collection receipt (MGT R, FRM R(own), COL CR)
   'receipt:read': { MGT: 'all', FRM: 'own', COL: 'all' },
 
@@ -97,6 +103,10 @@ export const PERMISSION_INFO = {
   'collectionrequest:read': { module: 'Collections', description: 'View collection requests and assigned collection jobs' },
   'collectionrequest:create': { module: 'Collections', description: 'Request a green-leaf collection or cancel a request' },
   'collectionrequest:schedule': { module: 'Collections', description: 'Schedule collections: date, route, officer and transporter' },
+  // US-023 (ESPTSCMS-21)
+  'factoryreceipt:read': { module: 'Factory receiving', description: 'View leaf batches arriving at the factory and their receipts' },
+  'factoryreceipt:confirm': { module: 'Factory receiving', description: 'Confirm factory receipt of a leaf batch (received weight)' },
+  'factoryreceipt:review': { module: 'Factory receiving', description: 'Resolve flagged factory receipts (weight outside tolerance)', sensitive: true },
   'receipt:read': { module: 'Collections', description: 'View / print collection receipts' },
   'batch:read': { module: 'Collections', description: 'View green-leaf batch IDs' },
   'leafquality:read': { module: 'Leaf quality', description: 'View incoming leaf inspections and grading rules' },
@@ -142,6 +152,8 @@ export const MENU = [
   { key: 'producers', label: 'Producers', path: '/producers', permission: 'producer:read' },
   { key: 'collections', label: 'Collections', path: '/collections', permission: 'collection:read' },
   { key: 'collection-requests', label: 'Collection Requests', path: '/collection-requests', permission: 'collectionrequest:read' },
+  // US-023 (ESPTSCMS-21)
+  { key: 'factory-receiving', label: 'Factory Receiving', path: '/factory-receiving', permission: 'factoryreceipt:read' },
   { key: 'leaf-quality', label: 'Leaf Quality', path: '/leaf-quality', permission: 'leafquality:read' },
   { key: 'leaf-quality-rules', label: 'Leaf Quality Rules', path: '/leaf-quality/rules', permission: 'leafquality:read' },
   { key: 'processing', label: 'Processing', path: '/processing', sprint: 3, roles: ['MGT', 'FAC'] },

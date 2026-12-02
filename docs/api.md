@@ -122,6 +122,17 @@ transport job is assigned to their transporter (a user with both roles sees eith
 | POST | `/collection-requests/:id/schedule` | COL | `{ scheduledAt, routeId?, assignedOfficerId?, transporterId?, notes? }` → `SCHEDULED`. Needs a route or an officer (400). `scheduledAt` not in the past; route active; officer an ACTIVE COL user; transporter active. From `REQUESTED` or `SCHEDULED` (reschedule), otherwise 409; a concurrent change → 409. With a transporter a `TransportJob` (`COLLECTION`, `ASSIGNED`, `TJ-NNNNN`) is created and linked; on reschedule it gets the new time while the same transporter has it `ASSIGNED`, otherwise it is cancelled (and a new one created). Audited `COLLECTION_SCHEDULED` / `COLLECTION_RESCHEDULED` with old and new values (incl. `notes`) |
 | POST | `/collection-requests/:id/cancel` | FRM (own, `REQUESTED` only), COL (`REQUESTED` or `SCHEDULED`) | `{ reason }` (3–300) → `CANCELLED`; an `ASSIGNED` transport job is cancelled too. Audited `COLLECTION_REQUEST_CANCELLED` |
 
+<!-- US-023 (ESPTSCMS-21) -->
+### Factory receiving – US-023 (ESPTSCMS-21)
+Batch `IN_TRANSIT → RECEIVED` with one `FactoryReceipt`. `discrepancyKg = receivedKg − netKg` (3 dp), `discrepancyPct = discrepancyKg / netKg × 100` (3 dp). The receipt is checked against the `ACTIVE` `RECEIPT_WEIGHT` tolerance (in effect, highest version; its id is stored): `|discrepancy| > value` (in % when `isPercent`, else kg) → `isFlagged`, `reviewStatus` `PENDING`; otherwise `NOT_REQUIRED`. Exactly at the tolerance is within it. Permissions: `factoryreceipt:read` (ADM, MGT, FAC), `factoryreceipt:confirm` (FAC), `factoryreceipt:review` (MGT). WH and other roles → 403.
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/factory-receipts/incoming?q=&page=&limit=` | ADM, MGT, FAC | `IN_TRANSIT` batches, oldest first: `{ items: [{ _id, batchCode, status, netKg, receiptNo, collectedAt, producer, field, centre }], total, page, limit }`. `q` matches batch code, receipt no., producer code/name |
+| GET | `/factory-receipts/options` | ADM, MGT, FAC | `{ factories: [{ _id, code, name }] (active), tolerance: { _id, type, version, value, isPercent } \| null }` |
+| POST | `/factory-receipts/incoming/:batchId` | FAC | `{ receivedKg, factoryId?, note? }` → `201` receipt. `0 < receivedKg ≤ 10000` (stored at 3 dp); `note` ≤ 300 (kept in the audit entry). `factoryId` must be an active factory; without it the only active factory is used (several → 400 `factoryId`). Missing batch → 404; batch not `IN_TRANSIT` or already received (also a concurrent confirm) → 409. No `ACTIVE` tolerance → 409 `NO_ACTIVE_TOLERANCE`, batch unchanged. One transaction; audited `FACTORY_RECEIPT_CONFIRMED` |
+| GET | `/factory-receipts?reviewStatus=NOT_REQUIRED\|PENDING\|RESOLVED&flagged=true\|false&q=&page=&limit=` | ADM, MGT, FAC | `{ items, total, page, limit }`; `PENDING` oldest first (the review queue), otherwise newest first. Item: `{ _id, batch, factory, receivedKg, discrepancyKg, discrepancyPct, tolerance, isFlagged, reviewStatus, reviewNote, reviewedBy, reviewedAt, receivedBy, receivedAt }` |
+| POST | `/factory-receipts/:id/resolve` | MGT | `{ note }` (required, ≤ 500) → `RESOLVED` with `reviewNote`, `reviewedBy`, `reviewedAt`. Only `PENDING` receipts (otherwise 409); missing → 404. Audited `FACTORY_RECEIPT_RESOLVED` |
+
 ### Incoming leaf quality – US-025 (ESPTSCMS-85)
 | Method | Path | Who | Notes |
 |---|---|---|---|

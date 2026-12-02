@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ROLE_CODES } from '../rules/permissions.js';
 import { COLLECTION_REQUEST_STATUSES, FIELD_STATUSES, LEAF_DECISIONS, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
 import { UUID_RE } from '../controllers/util.js';
+import { RECEIPT_REVIEW_STATUSES } from '../rules/enums.js'; // US-023 (ESPTSCMS-21)
 
 /** Record ids are UUIDs (Postgres). Same messages as the old ObjectId check. */
 export const uuid = (label = 'id') => z.string({ message: `${label} is required` })
@@ -280,6 +281,36 @@ export const listCollectionRequestsQuerySchema = z.object({
   producerId: uuid('producer').optional(),
   from: isoDay('From date').optional(),
   to: isoDay('To date').optional(),
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+// US-023 (ESPTSCMS-21): confirm factory receipt of a leaf batch.
+// receivedKg mirrors the factory_receipt CHECK (0..10000 kg; here > 0) and is stored at 3 dp like every weight.
+export const confirmFactoryReceiptSchema = z.object({
+  receivedKg: z.number({ message: 'Received weight (kg) must be a number' })
+    .positive('Received weight must be greater than 0')
+    .max(10000, 'Received weight cannot exceed 10000 kg'),
+  factoryId: uuid('factory').optional().or(z.literal('').transform(() => undefined)),
+  note: optionalText(300),
+});
+
+export const resolveFactoryReceiptSchema = z.object({
+  note: z.string({ message: 'A note is required' }).trim().min(1, 'A note is required')
+    .max(500, 'Note can be at most 500 characters'),
+});
+
+export const listIncomingBatchesQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const listFactoryReceiptsQuerySchema = z.object({
+  reviewStatus: z.preprocess((v) => (typeof v === 'string' ? v.toUpperCase() : v),
+    z.enum(RECEIPT_REVIEW_STATUSES, { message: `Review status must be one of ${RECEIPT_REVIEW_STATUSES.join(', ')}` }).optional()),
+  flagged: z.enum(['true', 'false'], { message: 'flagged must be true or false' }).optional(),
   q: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
