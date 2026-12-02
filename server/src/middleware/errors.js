@@ -44,7 +44,7 @@ function pgDetails(err) {
  * (Prisma's defaults, and our CHECKs in the db_rules migration): app_user_email_key → email,
  * collection_field_id_fkey → fieldId, collection_net_kg_check → netKg.
  */
-const TABLES = ['green_leaf_batch', 'collection_centre', 'producer_org', 'price_version', 'collection',
+const TABLES = ['green_leaf_batch', 'quality_inspection', 'collection_centre', 'producer_org', 'price_version', 'collection',
   'app_user', 'audit_log', 'producer', 'counter', 'field'];
 function fieldOf({ constraint, target, table: errTable }) {
   if (!constraint) return target ? camel(String(target)) : '_';
