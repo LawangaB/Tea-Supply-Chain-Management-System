@@ -21,7 +21,13 @@ export const ROLES = {
 };
 export const ROLE_CODES = Object.keys(ROLES);
 
+/** Every role, own scope: actions a user performs on their own account only. */
+const EVERY_ROLE_OWN = Object.fromEntries(ROLE_CODES.map((r) => [r, 'own']));
+
 export const PERMISSIONS = {
+  // US-006 (ESPTSCMS-72): manage my own profile and password. Always the signed-in user (no :id).
+  'profile:update': EVERY_ROLE_OWN,
+
   // Create/deactivate users, assign roles (ADM CRUD)
   'user:read': { ADM: 'all' },
   'user:create': { ADM: 'all' },
@@ -84,6 +90,7 @@ export const PERMISSIONS = {
 
 /** Module, description and sensitivity of each action (stored in the `permission` table). */
 export const PERMISSION_INFO = {
+  'profile:update': { module: 'My account', description: 'Edit own name and phone, change own password' },
   'user:read': { module: 'Users & roles', description: 'View user accounts', sensitive: true },
   'user:create': { module: 'Users & roles', description: 'Create user accounts', sensitive: true },
   'user:update': { module: 'Users & roles', description: 'Edit users, assign roles, deactivate', sensitive: true },

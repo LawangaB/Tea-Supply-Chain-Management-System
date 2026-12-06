@@ -15,17 +15,43 @@ const phone = z.string().trim()
   .regex(/^\+?[0-9 ]{9,15}$/, 'Enter a valid phone number, e.g. 0771234567')
   .optional().or(z.literal('').transform(() => undefined));
 
-// Password policy: >= 8 chars with upper, lower and a digit.
-const password = z.string()
-  .min(8, 'Password must be at least 8 characters')
-  .max(128)
-  .regex(/[a-z]/, 'Password needs a lowercase letter')
-  .regex(/[A-Z]/, 'Password needs an uppercase letter')
-  .regex(/[0-9]/, 'Password needs a number');
+/**
+ * Password policy: >= 8 chars with upper, lower and a digit. Shown to users by the client (My profile).
+ * US-006 + US-004: every rule the password breaks is named in ONE message (one message per field), e.g.
+ * "Password needs at least 8 characters, an uppercase letter and a number".
+ */
+export const PASSWORD_RULES = [
+  [(p) => p.length >= 8, 'at least 8 characters'],
+  [(p) => /[a-z]/.test(p), 'a lowercase letter'],
+  [(p) => /[A-Z]/.test(p), 'an uppercase letter'],
+  [(p) => /[0-9]/.test(p), 'a number'],
+];
+const listWords = (w) => (w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]);
+export const password = z.string()
+  .max(128, 'Password must be at most 128 characters')
+  .superRefine((p, ctx) => {
+    const missing = PASSWORD_RULES.filter(([ok]) => !ok(p)).map(([, rule]) => rule);
+    if (missing.length) ctx.addIssue({ code: 'custom', message: `Password needs ${listWords(missing)}` });
+  });
 
 export const loginSchema = z.object({
   email: z.string({ message: 'Email is required' }).trim().toLowerCase().min(1, 'Email is required'),
   password: z.string({ message: 'Password is required' }).min(1, 'Password is required'),
+});
+
+/** US-006 (ESPTSCMS-72): a user edits their own name / phone. Email and roles stay admin-only. */
+export const updateProfileSchema = z.strictObject({
+  fullName: z.string().trim().min(2, 'Full name is required').max(120).optional(),
+  // '' or null clears the phone number.
+  phone: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), z.string().trim()
+    .regex(/^\+?[0-9 ]{9,15}$/, 'Enter a valid phone number, e.g. 0771234567').nullable()).optional(),
+}, { error: (iss) => (iss.code === 'unrecognized_keys' ? 'Only your name and phone number can be changed here' : undefined) })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Nothing to update' });
+
+/** US-006: change own password. The new password must meet the policy. */
+export const changePasswordSchema = z.object({
+  currentPassword: z.string({ message: 'Current password is required' }).min(1, 'Current password is required'),
+  newPassword: password,
 });
 
 const roles = z.array(z.enum(ROLE_CODES)).min(1, 'Select at least one role')

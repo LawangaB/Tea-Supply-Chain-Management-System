@@ -56,7 +56,9 @@ Validation rules (US-004, ESPTSCMS-70):
 |---|---|---|---|
 | POST | `/auth/login` | public | `{ email, password }` → `200 { user, permissions, menu, producer }` + cookie |
 | POST | `/auth/logout` | anyone | Clears the cookie → `204` |
-| GET | `/auth/me` | signed in | `{ user: { id, fullName, email, roles, roleNames }, permissions: [action], menu: [{ key, label, path, comingInSprint? }], producer }` (`producer` = the FRM user's own producer, else `null`) |
+| GET | `/auth/me` | signed in | `{ user: { id, fullName, email, phone, roles, roleNames }, permissions: [action], menu: [{ key, label, path, comingInSprint? }], producer }` (`producer` = the FRM user's own producer, else `null`) |
+| PATCH | `/auth/me` | signed in (`profile:update`) | US-006 (ESPTSCMS-72): `{ fullName?, phone? }` (`phone: ""` or `null` clears it). Any other key (email, roles…) → 400. Returns the same payload as `GET /auth/me`. Audited `PROFILE_UPDATED`. There is no `:id`: it is always the signed-in user. |
+| POST | `/auth/password` | signed in (`profile:update`) | US-006: `{ currentPassword, newPassword }` → `204`. New password: ≥ 8 chars with upper case, lower case and a digit; one `newPassword` error names every rule it breaks (e.g. `Password needs at least 8 characters, an uppercase letter and a number`). Wrong current password → 400 on `currentPassword`; same as current → 400 on `newPassword`. Sets `passwordChangedAt`, clears `mustChangePassword`. Audited `PASSWORD_CHANGED` (category SECURITY, no password stored). Rate limited per IP (20 / 15 min). |
 
 ### Lookups
 | GET | `/lookups` | signed in | `{ centres, orgs, roles }` for forms |

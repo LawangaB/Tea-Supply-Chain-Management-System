@@ -7,8 +7,10 @@ useSeededDb();
 // A valid UUID that does not exist: allowed roles get 404/400, denied roles get 403.
 const MISSING = '01234567-89ab-4cde-8f01-23456789abcd';
 
-/** Every protected route and the matrix action that guards it. */
+/** Every protected route and the matrix action that guards it (optional 4th item: a body that gives 400). */
 const ROUTES = [
+  ['patch', '/api/v1/auth/me', 'profile:update', { fullName: '' }],
+  ['post', '/api/v1/auth/password', 'profile:update'],
   ['get', '/api/v1/users', 'user:read'],
   ['post', '/api/v1/users', 'user:create'],
   ['patch', `/api/v1/users/${MISSING}`, 'user:update'],
@@ -62,12 +64,12 @@ describe('every protected route enforces the permission matrix (allow + deny)', 
     for (const role of ROLE_CODES) agents[role] = await loginAs(role);
   });
 
-  for (const [method, url, action] of ROUTES) {
+  for (const [method, url, action, testBody] of ROUTES) {
     for (const role of ROLE_CODES) {
       const allowed = can([role], action);
       it(`${role} ${allowed ? 'is allowed' : 'is denied'}: ${method.toUpperCase()} ${url}`, async () => {
         // Bodies are sent with valid-but-harmless content so allowed roles never mutate data.
-        const body = method === 'patch' ? { fullName: 'Nobody' } : {};
+        const body = testBody ?? (method === 'patch' ? { fullName: 'Nobody' } : {});
         const res = await agents[role][method](url).send(body);
         if (allowed) {
           expect(res.status, JSON.stringify(res.body)).not.toBe(403);

@@ -22,6 +22,7 @@ async function sessionPayload(user) {
       id: user.id,
       fullName: user.fullName,
       email: user.email,
+      phone: user.phone ?? null,
       roles: user.roles,
       roleNames: user.roles.map((r) => ROLES[r]),
     },
@@ -88,4 +89,48 @@ export async function logout(req, res) {
 
 export async function me(req, res) {
   res.json(await sessionPayload(req.user));
+}
+
+/** PATCH /auth/me – US-006: the signed-in user changes their own name / phone (never email or roles). */
+export async function updateMe(req, res) {
+  const before = await prisma.user.findUnique({ where: { id: req.user.id } });
+  const data = Object.fromEntries(Object.entries(req.body).filter(([, v]) => v !== undefined));
+  const changed = Object.keys(data).filter((k) => (before[k] ?? null) !== (data[k] ?? null));
+  const updated = await prisma.$transaction(async (tx) => {
+    const u = await tx.user.update({ where: { id: req.user.id }, data });
+    if (changed.length) {
+      await audit({
+        req, tx, action: 'PROFILE_UPDATED', entityType: 'User', entityId: u.id,
+        oldValue: Object.fromEntries(changed.map((k) => [k, before[k] ?? null])),
+        newValue: Object.fromEntries(changed.map((k) => [k, u[k] ?? null])),
+      });
+    }
+    return u;
+  });
+  res.json(await sessionPayload(updated));
+}
+
+/**
+ * POST /auth/password – US-006: change own password. Needs the current password; the new one must meet the
+ * policy (zod) and differ from the current one. Audited as a SECURITY event (the password is never logged).
+ */
+export async function changePassword(req, res) {
+  const { currentPassword, newPassword } = req.body;
+  const user = await prisma.user.findUnique({ where: { id: req.user.id }, omit: { passwordHash: false } });
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    await audit({ req, action: 'PASSWORD_CHANGE_FAILED', entityType: 'User', entityId: user.id, reason: 'wrong current password', category: 'SECURITY' });
+    throw ApiError.badRequest('Validation failed', [{ field: 'currentPassword', message: 'Current password is incorrect' }]);
+  }
+  if (await bcrypt.compare(newPassword, user.passwordHash)) {
+    throw ApiError.badRequest('Validation failed', [{ field: 'newPassword', message: 'New password must be different from the current password' }]);
+  }
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: { passwordHash, passwordChangedAt: new Date(), mustChangePassword: false },
+    });
+    await audit({ req, tx, action: 'PASSWORD_CHANGED', entityType: 'User', entityId: user.id, category: 'SECURITY' });
+  });
+  res.status(204).end();
 }

@@ -42,7 +42,7 @@ export async function authenticate(req, res, next) {
   // Tokens issued by the old MongoDB version carry an ObjectId, not a UUID: treat them as expired.
   const user = isUuid(payload.sub) ? await prisma.user.findUnique({ where: { id: payload.sub } }) : null;
   if (!user || user.status !== 'ACTIVE') throw ApiError.unauthorized('Session expired or invalid. Please sign in again.');
-  req.user = { id: user.id, roles: user.roles, fullName: user.fullName, email: user.email };
+  req.user = { id: user.id, roles: user.roles, fullName: user.fullName, email: user.email, phone: user.phone };
   next();
 }
 

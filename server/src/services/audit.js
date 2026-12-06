@@ -4,6 +4,7 @@ import { prisma } from '../config/db.js';
  * Append an audit entry. Pass `tx` (a Prisma transaction client) to make it part of a transaction.
  * Audit failures outside a transaction are logged but never break the request.
  * The audit_log table is append-only (a database trigger refuses UPDATE and DELETE).
+ * `category` (AuditCategory) defaults to BUSINESS; use SECURITY for sign-in / password events (US-013).
  */
 export async function audit({ req, user, action, entityType, entityId, oldValue, newValue, reason, category, tx }) {
   const data = {
