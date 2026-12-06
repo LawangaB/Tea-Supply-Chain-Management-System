@@ -6,6 +6,7 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../config/db.js';
 import { recordCollection } from '../services/collection.service.js';
+import { ensurePermissions, invalidatePermissions } from '../services/permissions.service.js';
 
 export const DEMO_PASSWORD = 'Demo@1234';
 
@@ -25,6 +26,19 @@ const CENTRES = [
   { code: 'GAL', name: 'Galaha', district: 'Kandy' },
   { code: 'PUS', name: 'Pussellawa', district: 'Kandy' },
   { code: 'HAN', name: 'Hantane', district: 'Kandy' },
+];
+
+/**
+ * Approved green-leaf inspection parameters (US-024/025). standard = Accepted; adjustment = Accepted with
+ * adjustment (deductionPct off the weight); outside both = Rejected; outside allowed = invalid reading.
+ */
+export const LEAF_PARAMETERS = [
+  { code: 'FINE_LEAF', name: 'Fine leaf (two leaves and a bud)', unitCode: '%',
+    allowedMin: 0, allowedMax: 100, standardMin: 65, standardMax: 100, adjustmentMin: 50, adjustmentMax: 65, deductionPct: 5 },
+  { code: 'MOISTURE', name: 'Surface moisture', unitCode: '%',
+    allowedMin: 0, allowedMax: 100, standardMin: 0, standardMax: 5, adjustmentMin: 5, adjustmentMax: 12, deductionPct: 4 },
+  { code: 'DAMAGED', name: 'Damaged / coarse leaf', unitCode: '%',
+    allowedMin: 0, allowedMax: 100, standardMin: 0, standardMax: 10, adjustmentMin: 10, adjustmentMax: 20, deductionPct: 6 },
 ];
 
 const PRODUCERS = [
@@ -106,7 +120,10 @@ export async function wipe() {
 export async function seed({ log = () => {} } = {}) {
   if (!prisma) throw new Error('Connect to PostgreSQL before seeding');
   await wipe();
+  invalidatePermissions();
   log('Wiped existing data');
+  const perms = await ensurePermissions();
+  log(`Permissions: ${perms.length} actions with Matrix v2 default grants`);
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
   const users = {};
@@ -126,6 +143,18 @@ export async function seed({ log = () => {} } = {}) {
     },
   });
   log('Centres: 3, producer org: 1, green-leaf price: LKR 245/kg (v1, APPROVED)');
+
+  await prisma.unit.create({ data: { code: '%', name: 'Percent' } });
+  const leafParameters = {};
+  for (const p of LEAF_PARAMETERS) {
+    leafParameters[p.code] = await prisma.inspectionParameter.create({
+      data: {
+        ...p, subject: 'GREEN_LEAF', status: 'ACTIVE', effectiveFrom: new Date('2026-01-01T00:00:00+05:30'),
+        createdById: users.QO.id, approvedById: users.MGT.id, approvedAt: new Date(),
+      },
+    });
+  }
+  log(`Leaf quality parameters: ${LEAF_PARAMETERS.length} (ACTIVE)`);
 
   const producers = {};
   const fields = {};
@@ -158,5 +187,5 @@ export async function seed({ log = () => {} } = {}) {
   }
   log(`Collections: ${HISTORY.length} with green-leaf batch IDs`);
 
-  return { users, centres, org, price, producers, fields };
+  return { users, centres, org, price, producers, fields, leafParameters };
 }

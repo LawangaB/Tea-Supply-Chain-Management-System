@@ -5,9 +5,10 @@ Base URL: `http://localhost:5000/api/v1` (production: `https://<your-api>.onrend
 - **Auth:** `POST /auth/login` sets an `httpOnly` cookie `st_session` (JWT, 8 h). Browsers send it automatically
   (`axios` with `withCredentials: true`). For Postman/curl you can also send `Authorization: Bearer <token>`.
 - **Body format:** JSON. Every body is validated with zod.
-- **Permissions:** every route below `/auth` is checked against the Role & Permission Matrix in
-  [`server/src/rules/permissions.js`](../server/src/rules/permissions.js). FRM users get *own* scope: only their own producer
-  record and its collections.
+- **Permissions:** every route below `/auth` is checked against the Role & Permission Matrix. The actions and their
+  defaults (Matrix v2) are in [`server/src/rules/permissions.js`](../server/src/rules/permissions.js); they seed the
+  `permission` / `role_permission` tables, and an administrator can change grants per role (`/roles`, below). Changes
+  apply on the next request. FRM users get *own* scope: only their own producer record and its collections.
 - **Time zone:** dates are stored in UTC. "Today", batch months and receipts use Sri Lanka time (Asia/Colombo).
 
 ## Error format
@@ -54,16 +55,28 @@ Every error has the same shape:
 | POST | `/users` | `{ fullName, email, phone?, password, roles: ["COL", ...] }` – password ≥ 8 chars with upper case, lower case and a digit |
 | PATCH | `/users/:id` | any of `{ fullName, phone, password, roles, status: "ACTIVE"\|"DEACTIVATED" }`. Reactivating also clears a lockout. An admin can't deactivate themselves or remove their own ADM role (409). |
 
+### Roles & permissions – US-002/008 (ESPTSCMS-74), ADM only
+| Method | Path | Body / response |
+|---|---|---|
+| GET | `/roles` | `{ roles: [{ code, name, activeUsers }], permissions: [{ code, module, description, isSensitive, scopes: ["ALL","OWN"?], grants: { ROLE: "ALL"\|"OWN" }, defaults: { ROLE: scope }, lastChange: { at, by: { _id, fullName } }\|null }], locked: { ADM: [action] } }` |
+| PUT | `/roles/:role/permissions` | `{ grants: { "producer:read": "OWN", ... }, reason? }` – the role's complete set of grants (actions left out = no access). `OWN` only where `scopes` allows it. Unknown action / bad scope → 400 on `grants.<action>`; removing a `locked` grant from ADM → 409; unknown role → 404. Returns `{ role, name, grants, changes: [{ permission, from, to }] }`. Audited as `ROLE_PERMISSIONS_CHANGED` (category `SECURITY`) when something changed. |
+| POST | `/roles/:role/reset` | `{ reason? }` – back to the Matrix v2 defaults. Same response; audited as `ROLE_PERMISSIONS_RESET`. |
+
 ### Producers – US-014 (ESPTSCMS-17)
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `/producers?q=&status=&type=&centre=&page=&limit=` | MGT, COL, FRM (own) | `q` searches code, name, NIC/reg. no. and phone. Returns `{ items, total, page, limit }` |
 | POST | `/producers` | MGT, COL | `{ type: SMALLHOLDER\|ESTATE\|ORG_MEMBER, fullName, nicOrRegNo, phone?, address?, centreId, orgId? (required for ORG_MEMBER), fields?: [{ division?, areaHa, variety?, gps?: {lat,lng} }] }` → `201`, status **PENDING**, code `PRD-NNNNN`, field codes `F-NNNNN-A…`. Non-estates need a valid NIC (`851234567V` / `198512345678`). Duplicate NIC → 409. |
 | GET | `/producers/:id` | MGT, COL, FRM (own) | Producer + `fields` + `collections: { count, totalNetKg, lastCollectedAt }` |
-| POST | `/producers/:id/verify` | MGT | → `VERIFIED` (409 if it's already verified) |
-| POST | `/producers/:id/reject` | MGT | `{ reason }`. Only from PENDING → `REJECTED` |
+| POST | `/producers/:id/verify` | MGT | US-015: only from PENDING → `VERIFIED` (409 if already verified or rejected). Status change and `PRODUCER_VERIFIED` audit entry are one transaction; of two simultaneous decisions exactly one succeeds, the other gets 409. |
+| POST | `/producers/:id/reject` | MGT | `{ reason }` (3–300 chars). Only from PENDING → `REJECTED`; the reason is returned as `rejectionReason` on the producer, so officers see it. Audited as `PRODUCER_REJECTED` with the reason. |
 | GET | `/producers/:id/fields` | MGT, COL, FRM (own) | `{ items, total }` |
-| POST | `/producers/:id/fields` | MGT, COL | `{ division?, areaHa, variety?, gps? }` (area rounded to 3 dp) |
+| POST | `/producers/:id/fields` | MGT, COL, FRM (own) | `{ division?, areaHa, variety?, gps? }` (area rounded to 3 dp). Rejected producer → 409. |
+| GET | `/fields?q=&producerId=&status=ACTIVE\|INACTIVE&page=&limit=` | MGT, COL, FRM (own) | US-016 field search: `q` matches field code, division, variety, producer code/name. FRM only ever gets their own fields. `{ items: [field + producer: { _id, code, fullName }], total, page, limit }` |
+| GET | `/fields/:id` | MGT, COL, FRM (own) | One field + producer. Another farmer's field → 403. |
+| PATCH | `/fields/:id` | MGT, FRM (own) | US-016 edit: any of `{ division?, areaHa?, variety?, gps?: {lat,lng}\|null, status?: ACTIVE\|INACTIVE }`. `gps: null` clears the location; fields are deactivated, never deleted. COL can view but not edit (403). Audited as `FIELD_UPDATED` / `FIELD_DEACTIVATED` / `FIELD_REACTIVATED`. |
+| GET | `/harvests?producerId=&fieldId=&from=YYYY-MM-DD&to=YYYY-MM-DD&page=&limit=` | MGT, COL, FRM (own) | US-017: newest first. `{ items: [{ _id, harvestDate: 'YYYY-MM-DD', estimatedKg, notes, field: { _id, code, division }, producer: { _id, code, fullName }, enteredBy: { _id, fullName }, onBehalf, createdAt }], total, page, limit, totalEstimatedKg }`. FRM only gets harvests on their own fields. |
+| POST | `/harvests` | FRM (own fields), COL | US-017: `{ fieldId, harvestDate: 'YYYY-MM-DD', estimatedKg, notes? }` → `201`. `estimatedKg` > 0 and ≤ 100000 (rounded to 3 dp; negative → 400 on `estimatedKg`). Date at most 30 days ahead / 365 days back (Sri Lanka time). Field must be ACTIVE; rejected producer → 409; another farmer's field → 403. `enteredBy` is the signed-in user, `onBehalf` is true when an officer recorded it. Audited as `HARVEST_RECORDED`. |
 
 ### Collections – US-020/021/022 (ESPTSCMS-20, -83, -84)
 | Method | Path | Who | Notes |
@@ -93,6 +106,25 @@ Receipt shape:
   "centre": { "code": "GAL", "name": "Galaha" }, "collector": { "id": "…", "fullName": "Pradeep Kumara" },
   "collectedAt": "2026-11-06T03:15:00.000Z", "grossKg": 438, "tareKg": 26, "netKg": 412 }
 ```
+
+### Incoming leaf quality – US-025 (ESPTSCMS-85)
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/leaf-quality/parameters` | MGT, QO, FAC, COL | Approved (`ACTIVE`, in effect) green-leaf inspection parameters, newest version per code: `{ items: [{ _id, code, version, name, unit, isRequired, allowed, standard, adjustment: { min, max }, deductionPct }] }` |
+| GET | `/leaf-quality/batches?status=PENDING\|DECIDED\|<BatchStatus>&q=&page=&limit=` | MGT, QO, FAC, COL | `PENDING` (default) = `IN_TRANSIT`/`RECEIVED`, oldest first; `DECIDED` = `ACCEPTED`/`ADJUSTED`/`REJECTED`. `q` matches batch code, receipt no., producer code/name. Items: `{ _id, batchCode, status, netKg, receivedKg, acceptedKg, availableKg, receiptNo, collectedAt, producer, field, centre, inspection }` |
+| GET | `/leaf-quality/batches/:id` | MGT, QO, FAC, COL | One batch with its inspection (`inspectionNo`, `decision`, `adjustedKg`, `deductionPct`, `reason`, `notes`, `decidedBy`, `decidedAt`, `results: [{ parameter, value, withinStandard, withinAdjustment }]`) |
+| POST | `/leaf-quality/assess` | QO | `{ results: { <parameterId>: value } }` → `{ decision, deductionPct, findings, results }`. Suggestion only, nothing saved. |
+| POST | `/leaf-quality/batches/:id/decision` | QO | `{ results: { <parameterId>: value }, decision?, deductionPct?, reason?, notes? }` → `201` batch + inspection + `suggested`. Rule: all readings within standard → `ACCEPTED`; outside standard but within the adjustment range → `ACCEPTED_WITH_ADJUSTMENT` (parameter deductions add up); outside both → `REJECTED`. A missing reading or one outside the allowed range → 400 on `results.<CODE>`. `decision` overrides the suggestion and then needs `reason` (400). Adjustment needs `deductionPct` (0 < x < 100, defaults to the suggested one). Accepted kg = received kg (or net kg) × (1 − deduction); rejected = 0; it becomes the batch's `acceptedKg` and `availableKg`. Batch moves to `ACCEPTED` / `ADJUSTED` / `REJECTED` in the same transaction as the inspection; an already decided batch → 409; no approved parameters → 409. `reason` defaults to the out-of-standard readings. Audited as `LEAF_QUALITY_DECIDED`. |
+
+### Inspection parameters & grading rules – US-027 (ESPTSCMS-87)
+Green-leaf `InspectionParameter` rows, versioned by `code`. A change is a new row (version max + 1) saved as `DRAFT`; `ACTIVE` / `REJECTED` / `RETIRED` rows are never edited, so past inspections keep their version. Drafts are never used by `GET /parameters`, `/assess` or `/decision`.
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/leaf-quality/parameters/versions?code=&status=` | MGT, QO, FAC, COL | Every version, newest first per code: `{ items: [{ _id, code, version, name, unit, isRequired, allowed, standard, adjustment, deductionPct, status, effectiveFrom, inForce, createdBy, createdAt, approvedBy, approvedAt, rejectionReason }], total }`. `inForce` = the version inspections use now |
+| POST | `/leaf-quality/parameters` | QO | `{ code, name, unitCode, allowedMin?, allowedMax?, standardMin?, standardMax?, adjustmentMin?, adjustmentMax?, deductionPct?, isRequired?, effectiveFrom? }` → `201` `DRAFT` (new code = v1, existing code = next version). 400: each min ≤ max, standard/adjustment inside allowed, `deductionPct` 0..100 and required with an adjustment range, unit must exist, `effectiveFrom` (proposed) not in the past. 409: the code already has an open draft. Audited `LEAF_PARAMETER_PROPOSED` |
+| PATCH | `/leaf-quality/parameters/:id` | QO | Any of the fields above except `code`, on a `DRAFT` only (409 otherwise); ranges re-checked on the merged values. Audited `LEAF_PARAMETER_EDITED` |
+| POST | `/leaf-quality/parameters/:id/approve` | MGT | `{ effectiveFrom? }` (default: the proposed date if still ahead, else now; never in the past) → `ACTIVE` with approver + time. Not by the user who proposed it (403). Effective now: older `ACTIVE` versions of the code become `RETIRED` in the same transaction. Audited `LEAF_PARAMETER_APPROVED` |
+| POST | `/leaf-quality/parameters/:id/reject` | MGT | `{ reason }` (3–300 chars) → `REJECTED` ("Return to QO"). Audited `LEAF_PARAMETER_REJECTED` |
 
 ### Dashboard – ESPTSCMS-145
 | GET | `/dashboard/today` | MGT | `{ date, totalNetKg, collectionsCount, producersSupplied, pendingProducers, verifiedProducers, byCentre: [{ centre, netKg, count }], recent: [...] }` |

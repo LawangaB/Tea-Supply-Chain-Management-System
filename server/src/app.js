@@ -8,8 +8,12 @@ import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import authRoutes from './routes/auth.routes.js';
 import lookupsRoutes from './routes/lookups.routes.js';
 import usersRoutes from './routes/users.routes.js';
+import rolesRoutes from './routes/roles.routes.js';
 import producersRoutes from './routes/producers.routes.js';
+import fieldsRoutes from './routes/fields.routes.js';
+import harvestsRoutes from './routes/harvests.routes.js';
 import collectionsRoutes from './routes/collections.routes.js';
+import leafQualityRoutes from './routes/leafQuality.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
 
 const API = '/api/v1';
@@ -30,8 +34,12 @@ export function createApp() {
   // Signed-in users only; role checks are inside each router (authorize).
   app.use(`${API}/lookups`, authenticate, lookupsRoutes);
   app.use(`${API}/users`, authenticate, usersRoutes);
+  app.use(`${API}/roles`, authenticate, rolesRoutes);
   app.use(`${API}/producers`, authenticate, producersRoutes);
+  app.use(`${API}/fields`, authenticate, fieldsRoutes);
+  app.use(`${API}/harvests`, authenticate, harvestsRoutes);
   app.use(`${API}/collections`, authenticate, collectionsRoutes);
+  app.use(`${API}/leaf-quality`, authenticate, leafQualityRoutes);
   app.use(`${API}/dashboard`, authenticate, dashboardRoutes);
 
   app.use(notFoundHandler);

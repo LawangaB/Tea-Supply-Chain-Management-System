@@ -11,6 +11,7 @@ import Collections from './pages/Collections.jsx';
 import RecordCollection from './pages/RecordCollection.jsx';
 import Receipt from './pages/Receipt.jsx';
 import Users from './pages/Users.jsx';
+import Roles from './pages/Roles.jsx';
 import ComingSoon from './pages/ComingSoon.jsx';
 import Forbidden from './pages/Forbidden.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -23,7 +24,7 @@ function Placeholder() {
   return item ? <ComingSoon title={item.label} sprint={item.comingInSprint} /> : <Forbidden />;
 }
 
-const PLACEHOLDER_PATHS = ['leaf-quality', 'processing', 'finished-quality', 'traceability', 'inventory', 'orders',
+const PLACEHOLDER_PATHS = ['processing', 'finished-quality', 'traceability', 'inventory', 'orders',
   'buyers', 'pricing', 'payments', 'transport', 'reports'];
 
 export default function App() {
@@ -41,7 +42,10 @@ export default function App() {
               <Route path="collections" element={<RequirePermission action="collection:read"><Collections /></RequirePermission>} />
               <Route path="collections/new" element={<RequirePermission action="collection:create"><RecordCollection /></RequirePermission>} />
               <Route path="collections/:id/receipt" element={<RequirePermission action="receipt:read"><Receipt /></RequirePermission>} />
+              <Route path="leaf-quality" element={<RequirePermission action="leafquality:read"><LeafQuality /></RequirePermission>} />
+              <Route path="leaf-quality/rules" element={<RequirePermission action="leafquality:read"><LeafQualityRules /></RequirePermission>} />
               <Route path="users" element={<RequirePermission action="user:read"><Users /></RequirePermission>} />
+              <Route path="roles" element={<RequirePermission action="role:read"><Roles /></RequirePermission>} />
               {PLACEHOLDER_PATHS.map((p) => <Route key={p} path={p} element={<Placeholder />} />)}
               <Route path="*" element={<NotFound />} />
             </Route>

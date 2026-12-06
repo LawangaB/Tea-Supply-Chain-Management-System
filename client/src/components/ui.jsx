@@ -20,7 +20,7 @@ export function PageHeader({ title, subtitle, breadcrumb, actions }) {
 
 const STATUS_TONE = {
   VERIFIED: 'success', ACTIVE: 'success', ACCEPTED: 'success',
-  PENDING: 'warning', IN_TRANSIT: 'info', RECEIVED: 'info',
+  PENDING: 'warning', ADJUSTED: 'warning', IN_TRANSIT: 'info', RECEIVED: 'info',
   REJECTED: 'danger', DEACTIVATED: 'danger',
 };
 const pretty = (s) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');

@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 import { prisma } from '../config/db.js';
 import { isUuid } from '../controllers/util.js';
 import { scopeFor } from '../rules/permissions.js';
+import { getMatrix } from '../services/permissions.service.js';
 import { ApiError } from './errors.js';
 
 export const COOKIE_NAME = 'st_session';
@@ -46,11 +47,11 @@ export async function authenticate(req, res, next) {
 }
 
 /**
- * Role-based access check against the permission matrix.
+ * Role-based access check against the effective permission matrix (defaults + administrator changes).
  * Sets req.scope to 'all' or 'own' for the controller to apply record ownership.
  */
-export const authorize = (action) => (req, res, next) => {
-  const scope = scopeFor(req.user?.roles, action);
+export const authorize = (action) => async (req, res, next) => {
+  const scope = scopeFor(req.user?.roles, action, await getMatrix());
   if (!scope) throw ApiError.forbidden();
   req.scope = scope;
   next();
