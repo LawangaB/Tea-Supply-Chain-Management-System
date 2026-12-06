@@ -19,6 +19,7 @@ import CollectionRequests from './pages/CollectionRequests.jsx';
 import FactoryReceiving from './pages/FactoryReceiving.jsx';
 import Profile from './pages/Profile.jsx';
 import MasterData from './pages/MasterData.jsx';
+import Settings from './pages/Settings.jsx';
 import ComingSoon from './pages/ComingSoon.jsx';
 import Forbidden from './pages/Forbidden.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -58,6 +59,7 @@ export default function App() {
               <Route path="master-data" element={<RequirePermission action="masterdata:read"><MasterData /></RequirePermission>} />
               <Route path="users" element={<RequirePermission action="user:read"><Users /></RequirePermission>} />
               <Route path="roles" element={<RequirePermission action="role:read"><Roles /></RequirePermission>} />
+              <Route path="settings" element={<RequirePermission action="setting:read"><Settings /></RequirePermission>} />
               {PLACEHOLDER_PATHS.map((p) => <Route key={p} path={p} element={<Placeholder />} />)}
               <Route path="*" element={<NotFound />} />
             </Route>

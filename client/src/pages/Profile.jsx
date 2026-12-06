@@ -1,16 +1,24 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api, apiError } from '../api/client.js';
+import { useFetch } from '../api/useFetch.js';
 import { Alert, FormErrors, FormField, PageHeader } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
-/** Same policy as the server (validation/schemas.js `password`). Shown up front and ticked off while typing. */
-const PASSWORD_RULES = [
-  { label: 'At least 8 characters', test: (p) => p.length >= 8 },
-  { label: 'An upper-case letter (A–Z)', test: (p) => /[A-Z]/.test(p) },
-  { label: 'A lower-case letter (a–z)', test: (p) => /[a-z]/.test(p) },
-  { label: 'A number (0–9)', test: (p) => /[0-9]/.test(p) },
-];
+/**
+ * The password policy the administrator configured in Settings (US-009, GET /auth/password-policy), same checks as
+ * the server (services/settings.service.js). Shown up front and ticked off while typing.
+ */
+function passwordRules(policy) {
+  if (!policy) return [];
+  return [
+    { label: `At least ${policy.minLength} characters`, test: (p) => p.length >= policy.minLength },
+    policy.requireUppercase && { label: 'An upper-case letter (A–Z)', test: (p) => /[A-Z]/.test(p) },
+    policy.requireLowercase && { label: 'A lower-case letter (a–z)', test: (p) => /[a-z]/.test(p) },
+    policy.requireNumber && { label: 'A number (0–9)', test: (p) => /[0-9]/.test(p) },
+    policy.requireSymbol && { label: 'A symbol (e.g. ! # @)', test: (p) => /[^A-Za-z0-9]/.test(p) },
+  ].filter(Boolean);
+}
 
 /** US-006 (ESPTSCMS-72): every user edits their own name / phone and changes their password. */
 export default function Profile() {
@@ -66,6 +74,8 @@ function ProfileForm({ user }) {
 }
 
 function PasswordForm() {
+  const { data: policy } = useFetch('/auth/password-policy');
+  const rules = passwordRules(policy);
   const empty = { currentPassword: '', newPassword: '', confirm: '' };
   const [f, setF] = useState(empty);
   const [err, setErr] = useState(null);
@@ -97,7 +107,7 @@ function PasswordForm() {
       <div>
         <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Your new password needs:</div>
         <ul className="rules">
-          {PASSWORD_RULES.map((r) => {
+          {rules.map((r) => {
             const met = r.test(f.newPassword);
             return (
               <li key={r.label} className={met ? 'met' : ''}>
