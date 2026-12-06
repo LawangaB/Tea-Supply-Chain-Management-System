@@ -18,6 +18,7 @@ import leafQualityRoutes from './routes/leafQuality.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
 // US-023 (ESPTSCMS-21)
 import factoryReceiptsRoutes from './routes/factoryReceipts.routes.js';
+import masterDataRoutes from './routes/masterData.routes.js';
 
 const API = '/api/v1';
 
@@ -47,6 +48,7 @@ export function createApp() {
   app.use(`${API}/dashboard`, authenticate, dashboardRoutes);
   // US-023 (ESPTSCMS-21)
   app.use(`${API}/factory-receipts`, authenticate, factoryReceiptsRoutes);
+  app.use(`${API}/master-data`, authenticate, masterDataRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

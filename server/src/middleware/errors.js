@@ -56,7 +56,7 @@ function pgDetails(err) {
  */
 const TABLES = ['green_leaf_batch', 'quality_inspection', 'inspection_parameter', 'inspection_result', 'collection_centre',
   'collection_request', 'collection_route', 'factory_receipt', 'producer_org', 'price_version', 'role_permission', 'collection',
-  'app_user', 'audit_log', 'producer', 'harvest', 'tolerance', 'tea_grade', 'counter', 'factory', 'field']
+  'app_user', 'audit_log', 'producer', 'harvest', 'tolerance', 'tea_grade', 'unit', 'counter', 'factory', 'field']
   .sort((a, b) => b.length - a.length); // longest first: "collection_request_…" is not on "collection"
 function fieldOf({ constraint, target, table: errTable }) {
   if (!constraint) return target ? camel(String(target)) : '_';

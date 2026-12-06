@@ -49,6 +49,12 @@ const ROUTES = [
   ['post', `/api/v1/factory-receipts/incoming/${MISSING}`, 'factoryreceipt:confirm'],
   ['get', '/api/v1/factory-receipts', 'factoryreceipt:read'],
   ['post', `/api/v1/factory-receipts/${MISSING}/resolve`, 'factoryreceipt:review'],
+  ['get', '/api/v1/master-data/grades', 'masterdata:read'],
+  ['get', `/api/v1/master-data/tea-parameters/${MISSING}`, 'masterdata:read'],
+  ['post', '/api/v1/master-data/grades', 'masterdata:propose'],
+  ['patch', `/api/v1/master-data/tolerances/${MISSING}`, 'masterdata:propose', { value: -1 }],
+  ['post', `/api/v1/master-data/tea-parameters/${MISSING}/approve`, 'masterdata:approve'],
+  ['post', `/api/v1/master-data/grades/${MISSING}/reject`, 'masterdata:approve'],
 ];
 
 describe('every protected route requires a session (401)', () => {

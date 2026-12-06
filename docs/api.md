@@ -180,6 +180,25 @@ Green-leaf `InspectionParameter` rows, versioned by `code`. A change is a new ro
 | PATCH | `/leaf-quality/parameters/:id` | QO | Any of the fields above except `code`, on a `DRAFT` only (409 otherwise); ranges re-checked on the merged values. Audited `LEAF_PARAMETER_EDITED` |
 | POST | `/leaf-quality/parameters/:id/approve` | MGT | `{ effectiveFrom? }` (default: the proposed date if still ahead, else now; never in the past) → `ACTIVE` with approver + time. Not by the user who proposed it (403). Effective now: older `ACTIVE` versions of the code become `RETIRED` in the same transaction. Audited `LEAF_PARAMETER_APPROVED` |
 | POST | `/leaf-quality/parameters/:id/reject` | MGT | `{ reason }` (3–300 chars) → `REJECTED` ("Return to QO"). Audited `LEAF_PARAMETER_REJECTED` |
+### Master data – US-007 (ESPTSCMS-73)
+`:type` = `grades` (TeaGrade) · `tea-parameters` (InspectionParameter, subject FINISHED_TEA) · `tolerances` (Tolerance,
+key = `type`) · `units` (Unit, no status). Any other `:type` → 404. Green-leaf parameters are **not** served here: they
+have their own draft → approve flow under `/leaf-quality/parameters` (US-027, below), so there is one place to change the
+rules incoming-leaf decisions use. Parameter codes are unique across both subjects (409). Inspection parameters are the grading rules: `allowed` range = valid input, `standard` = Accepted,
+`adjustment` = Accepted with adjustment (`deductionPct`), anything else = Rejected.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/master-data/:type?status=DRAFT\|ACTIVE\|REJECTED\|RETIRED&code=&q=` | ADM, MGT, QO, FAC, WH | `{ items, total }` – every version, by key then newest version first. Each item: values + `_id, code, version, status, effectiveFrom, createdBy { _id, fullName }, approvedBy, approvedAt, rejectionReason, isEffective` (`isEffective` = the version in force now). Units: `{ _id: code, code, name }`. |
+| GET | `/master-data/:type/:id` | same | The item + `history` (all versions of its key, newest first). Units: `:id` is the unit code. |
+| POST | `/master-data/:type` | QO, MGT | New key → version 1 **DRAFT**; existing key → new version (max + 1) **DRAFT**; ACTIVE/RETIRED rows are never changed. One open draft per key (409). Bodies: grades `{ code, name, description?, sortOrder? }`; parameters `{ code, name, unitCode, allowedMin?, allowedMax?, standardMin?, standardMax?, adjustmentMin?, adjustmentMax?, deductionPct? (0–100), isRequired? }` (each min ≤ max, standard and adjustment inside allowed, `unitCode` must exist, a code can't be used by both subjects – 409); tolerances `{ type: RECEIPT_WEIGHT\|PROCESSING_VARIANCE\|STOCK_COUNT, value ≥ 0, isPercent?, description? }`. **Units**: MGT only, `{ code, name }`, created directly (audited `UNIT_CREATED`). Audited `MASTER_DATA_PROPOSED` with the version in force as old value. |
+| PATCH | `/master-data/:type/:id` | QO, MGT | Edit a DRAFT (any subset of the values; the code/type can't change → 400). Only while DRAFT (409) and only by its creator or any QO (403). Range rules are re-checked on the merged values. Units → 409. |
+| POST | `/master-data/:type/:id/approve` | MGT | `{ effectiveFrom? }` (ISO date-time, default now, may be future, not past → 400). DRAFT → ACTIVE, sets `approvedBy/At`. If effective now, older ACTIVE versions of the key become RETIRED in the same transaction. Approver = creator → 409. Audited `MASTER_DATA_APPROVED`. |
+| POST | `/master-data/:type/:id/reject` | MGT | `{ reason }` (3–300) → REJECTED with `rejectionReason`. Audited `MASTER_DATA_REJECTED`. |
+
+For other stories: `services/masterData.service.js` exports `getEffective(type, code, at = now)` (e.g. `getEffective('tea-parameters', 'FT_MOISTURE')`) (ACTIVE version with the
+latest `effectiveFrom <= at`, tie → highest version; drafts never returned) and `listEffective(type, at)` (one per key).
+Store the returned row's `id` (e.g. `InspectionResult.parameterId`, `FactoryReceipt.toleranceId`) so later changes don't alter past decisions.
 
 ### Dashboard – ESPTSCMS-145
 | GET | `/dashboard/today` | MGT | `{ date, totalNetKg, collectionsCount, producersSupplied, pendingProducers, verifiedProducers, byCentre: [{ centre, netKg, count }], recent: [...] }` |

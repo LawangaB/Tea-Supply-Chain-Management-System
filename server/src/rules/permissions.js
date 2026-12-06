@@ -86,11 +86,21 @@ export const PERMISSIONS = {
 
   // Management dashboard (totals)
   'dashboard:read': { MGT: 'all' },
+
+  // Master data with draft -> approval: grades, inspection parameters (grading rules), tolerances, units.
+  // US-007 (ESPTSCMS-73), US-027 (ESPTSCMS-87). FAC / WH view only; QO proposes; MGT proposes and approves.
+  'masterdata:read': { ADM: 'all', MGT: 'all', QO: 'all', FAC: 'all', WH: 'all' },
+  'masterdata:propose': { QO: 'all', MGT: 'all' },
+  'masterdata:approve': { MGT: 'all' },
 };
 
 /** Module, description and sensitivity of each action (stored in the `permission` table). */
 export const PERMISSION_INFO = {
   'profile:update': { module: 'My account', description: 'Edit own name and phone, change own password' },
+  // US-007 (ESPTSCMS-73)
+  'masterdata:read': { module: 'Master data', description: 'View grades, finished-tea parameters, tolerances and units' },
+  'masterdata:propose': { module: 'Master data', description: 'Propose and edit draft master data' },
+  'masterdata:approve': { module: 'Master data', description: 'Approve or reject master data; add units', sensitive: true },
   'user:read': { module: 'Users & roles', description: 'View user accounts', sensitive: true },
   'user:create': { module: 'Users & roles', description: 'Create user accounts', sensitive: true },
   'user:update': { module: 'Users & roles', description: 'Edit users, assign roles, deactivate', sensitive: true },
@@ -173,6 +183,7 @@ export const MENU = [
   { key: 'payments', label: 'Payments', path: '/payments', sprint: 5, roles: ['MGT', 'FRM'] },
   { key: 'transport', label: 'Transport', path: '/transport', sprint: 5, roles: ['MGT', 'WH', 'TRN', 'BUY'] },
   { key: 'reports', label: 'Reports', path: '/reports', sprint: 6, roles: ['ADM', 'MGT'] },
+  { key: 'master-data', label: 'Master Data', path: '/master-data', permission: 'masterdata:read' },
   { key: 'users', label: 'Users', path: '/users', permission: 'user:read' },
   { key: 'roles', label: 'Roles & Permissions', path: '/roles', permission: 'role:read' },
 ];
