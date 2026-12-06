@@ -37,6 +37,20 @@ export function Badge({ tone = 'neutral', children }) {
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 
+// US-024/025 incoming-leaf decision
+const LEAF_DECISION = {
+  ACCEPTED: ['Accepted', 'success'],
+  ACCEPTED_WITH_ADJUSTMENT: ['Accepted with adjustment', 'warning'],
+  REJECTED: ['Rejected', 'danger'],
+};
+
+/** Quality decision of a leaf delivery; "Awaiting inspection" when there is none yet. */
+export function DecisionBadge({ decision }) {
+  if (!decision) return <Badge>Awaiting inspection</Badge>;
+  const [label, tone] = LEAF_DECISION[decision] ?? [decision, 'neutral'];
+  return <Badge tone={tone}>{label}</Badge>;
+}
+
 export function FieldError({ children }) {
   return children ? <div className="field-error" role="alert">{children}</div> : null;
 }

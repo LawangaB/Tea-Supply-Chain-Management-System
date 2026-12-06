@@ -107,8 +107,21 @@ Receipt shape:
   "producer": { "id": "…", "code": "PRD-00417", "fullName": "K. Sunil Jayasinghe", "type": "SMALLHOLDER" },
   "field": { "id": "…", "code": "F-00417-B", "division": "Upper slope" },
   "centre": { "code": "GAL", "name": "Galaha" }, "collector": { "id": "…", "fullName": "Pradeep Kumara" },
-  "collectedAt": "2026-11-06T03:15:00.000Z", "grossKg": 438, "tareKg": 26, "netKg": 412 }
+  "collectedAt": "2026-11-06T03:15:00.000Z", "grossKg": 438, "tareKg": 26, "netKg": 412,
+  "quality": null }
 ```
+
+`quality` (US-024, ESPTSCMS-22) is the latest green-leaf inspection of the delivery's batch, or `null` until the leaf
+has been inspected. It is read-only and visible to everyone who may see the collection, so a farmer sees the result of
+their own delivery without any `leafquality:*` permission:
+
+```json
+{ "inspectionNo": "QI-00003", "inspectedAt": "…", "inspector": "N. Perera", "decision": "ACCEPTED_WITH_ADJUSTMENT",
+  "deductionPct": 9, "acceptedKg": 374.92, "reason": "Fine leaf 60 % (standard ≥ 65 %): -5 %; …",
+  "results": [{ "code": "MOISTURE", "name": "Surface moisture", "unit": "%", "value": 8, "withinStandard": false, "withinAdjustment": true }] }
+```
+
+`GET /collections` items carry the same object without `results`.
 
 ### Collection requests – US-019 (ESPTSCMS-19)
 `REQUESTED → SCHEDULED → COLLECTED`, or `CANCELLED`. "Own" scope: FRM = requests of their own producer; TRN = requests whose
