@@ -40,6 +40,7 @@ export function AuthProvider({ children }) {
     login,
     logout,
     refresh,
+    setSession, // e.g. after PATCH /auth/me, which returns the refreshed session
   }), [session, login, logout, refresh]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

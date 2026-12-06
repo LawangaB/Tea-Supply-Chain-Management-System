@@ -181,6 +181,13 @@ textarea.input { height: auto; min-height: 72px; padding: 10px 12px; resize: ver
 .alert.success { background: var(--success-bg); color: var(--success); }
 .alert.warning { background: var(--warning-bg); color: var(--warning); }
 .alert.info { background: var(--info-bg); color: var(--info); }
+.rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+.rules li { display: flex; align-items: center; gap: 6px; }
+.rules li svg { color: var(--danger); }
+.rules li.met { color: var(--success); }
+.rules li.met svg { color: var(--success); }
+.grid.two-even { grid-template-columns: 1fr 1fr; align-items: start; }
+@media (max-width: 900px) { .grid.two-even { grid-template-columns: 1fr; } }
 .checks { display: flex; flex-wrap: wrap; gap: 8px; }
 .check { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; }
 .check input { accent-color: var(--primary); }

@@ -66,6 +66,9 @@ function UserMenu() {
             <div className="muted small">{user.email}</div>
             <div className="muted small">Roles: {user.roles.join(', ')}</div>
           </div>
+          <button type="button" className="btn ghost sm" onClick={() => { setOpen(false); navigate('/profile'); }} role="menuitem">
+            <Icon name="profile" size={16} /> My profile
+          </button>
           <button type="button" className="btn ghost sm" onClick={signOut} role="menuitem">
             <Icon name="logout" size={16} /> Sign out
           </button>
