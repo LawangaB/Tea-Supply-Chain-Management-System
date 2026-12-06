@@ -29,12 +29,24 @@ const ROUTES = [
   ['get', '/api/v1/collections', 'collection:read'],
   ['post', '/api/v1/collections', 'collection:create'],
   ['get', `/api/v1/collections/${MISSING}/receipt`, 'receipt:read'],
+  ['get', '/api/v1/collection-requests', 'collectionrequest:read'],
+  ['get', '/api/v1/collection-requests/options', 'collectionrequest:schedule'],
+  ['get', `/api/v1/collection-requests/${MISSING}`, 'collectionrequest:read'],
+  ['post', '/api/v1/collection-requests', 'collectionrequest:create'],
+  ['post', `/api/v1/collection-requests/${MISSING}/schedule`, 'collectionrequest:schedule'],
+  ['post', `/api/v1/collection-requests/${MISSING}/cancel`, 'collectionrequest:create'],
   ['get', '/api/v1/leaf-quality/parameters', 'leafquality:read'],
   ['get', '/api/v1/leaf-quality/batches', 'leafquality:read'],
   ['get', `/api/v1/leaf-quality/batches/${MISSING}`, 'leafquality:read'],
   ['post', '/api/v1/leaf-quality/assess', 'leafquality:decide'],
   ['post', `/api/v1/leaf-quality/batches/${MISSING}/decision`, 'leafquality:decide'],
   ['get', '/api/v1/dashboard/today', 'dashboard:read'],
+  // US-023 (ESPTSCMS-21)
+  ['get', '/api/v1/factory-receipts/incoming', 'factoryreceipt:read'],
+  ['get', '/api/v1/factory-receipts/options', 'factoryreceipt:read'],
+  ['post', `/api/v1/factory-receipts/incoming/${MISSING}`, 'factoryreceipt:confirm'],
+  ['get', '/api/v1/factory-receipts', 'factoryreceipt:read'],
+  ['post', `/api/v1/factory-receipts/${MISSING}/resolve`, 'factoryreceipt:review'],
 ];
 
 describe('every protected route requires a session (401)', () => {

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { ROLE_CODES } from '../rules/permissions.js';
-import { FIELD_STATUSES, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
+import { COLLECTION_REQUEST_STATUSES, FIELD_STATUSES, LEAF_DECISIONS, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
 import { UUID_RE } from '../controllers/util.js';
+import { RECEIPT_REVIEW_STATUSES } from '../rules/enums.js'; // US-023 (ESPTSCMS-21)
 
 /** Record ids are UUIDs (Postgres). Same messages as the old ObjectId check. */
 export const uuid = (label = 'id') => z.string({ message: `${label} is required` })
@@ -45,6 +46,23 @@ export const rolePermissionsSchema = z.object({
   grants: z.record(z.string(), z.enum(['ALL', 'OWN'], { message: 'Scope must be ALL or OWN' }),
     { message: 'Grants are required' }),
   reason: optionalText(300),
+});
+
+/** US-025: measured values keyed by inspection parameter id. Ranges are checked against the parameters. */
+const leafResults = z.record(uuid('parameter'), z.union([z.number(), z.string(), z.null()]),
+  { message: 'Enter the measured values' });
+
+export const assessLeafSchema = z.object({ results: leafResults });
+
+/** US-025 (ESPTSCMS-85): decide Accepted / Accepted with adjustment / Rejected. */
+export const leafDecisionSchema = z.object({
+  results: leafResults,
+  decision: z.enum(LEAF_DECISIONS, { message: 'Select Accepted, Accepted with adjustment or Rejected' }).optional(),
+  deductionPct: z.number({ message: 'Deduction must be a number' })
+    .gt(0, 'Deduction must be greater than 0 %').lt(100, 'Deduction must be less than 100 % (use Rejected instead)')
+    .optional(),
+  reason: optionalText(500),
+  notes: optionalText(500),
 });
 
 export const updateUserSchema = z.object({
@@ -139,6 +157,8 @@ export const createCollectionSchema = z.object({
   grossKg: z.unknown(),
   tareKg: z.unknown(),
   collectedAt: z.coerce.date({ message: 'Invalid date/time' }).optional(),
+  /** US-019: the collection request this collection fulfils (moves it to COLLECTED). */
+  requestId: uuid('collection request').optional(),
 });
 
 export const listQuerySchema = z.object({
@@ -220,4 +240,78 @@ export const approveLeafParameterSchema = z.object({ effectiveFrom: effectiveDat
 
 export const rejectLeafParameterSchema = z.object({
   reason: z.string({ message: 'A reason is required' }).trim().min(3, 'A reason is required').max(300, 'Reason can be at most 300 characters'),
+});
+
+// --- Collection requests and scheduling: US-019 (ESPTSCMS-19, ESPTSCMS-41) ---
+// Mirrors the collection_request CHECKs (estimated_kg > 0, SCHEDULED needs scheduled_at, CANCELLED needs a reason).
+// The preferred-date window and "not in the past" for scheduledAt are checked in the controller (Sri Lanka time).
+
+export const createCollectionRequestSchema = z.object({
+  producerId: uuid('producer').optional(),
+  fieldId: uuid('field').optional(),
+  harvestId: uuid('harvest').optional(),
+  preferredDate: isoDay('Preferred date'),
+  estimatedKg: z.number({ message: 'Estimated quantity (kg) must be a number' })
+    .positive('Estimated quantity must be greater than 0')
+    .max(100000, 'Estimated quantity must be at most 100000 kg')
+    .optional(),
+  notes: optionalText(300),
+});
+
+export const scheduleCollectionRequestSchema = z.object({
+  scheduledAt: z.coerce.date({ message: 'Enter the collection date and time' }),
+  routeId: uuid('route').optional().or(z.literal('').transform(() => undefined)),
+  assignedOfficerId: uuid('officer').optional().or(z.literal('').transform(() => undefined)),
+  transporterId: uuid('transporter').optional().or(z.literal('').transform(() => undefined)),
+  notes: optionalText(300),
+}).superRefine((v, ctx) => {
+  if (!v.routeId && !v.assignedOfficerId) {
+    ctx.addIssue({ code: 'custom', path: ['routeId'], message: 'Select a route or a collection officer' });
+  }
+});
+
+export const cancelCollectionRequestSchema = z.object({
+  reason: z.string({ message: 'A reason is required' }).trim().min(3, 'A reason is required (at least 3 characters)')
+    .max(300, 'Reason can be at most 300 characters'),
+});
+
+export const listCollectionRequestsQuerySchema = z.object({
+  status: z.preprocess((v) => (typeof v === 'string' ? v.toUpperCase() : v),
+    z.enum(COLLECTION_REQUEST_STATUSES, { message: `Status must be one of ${COLLECTION_REQUEST_STATUSES.join(', ')}` }).optional()),
+  producerId: uuid('producer').optional(),
+  from: isoDay('From date').optional(),
+  to: isoDay('To date').optional(),
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+// US-023 (ESPTSCMS-21): confirm factory receipt of a leaf batch.
+// receivedKg mirrors the factory_receipt CHECK (0..10000 kg; here > 0) and is stored at 3 dp like every weight.
+export const confirmFactoryReceiptSchema = z.object({
+  receivedKg: z.number({ message: 'Received weight (kg) must be a number' })
+    .positive('Received weight must be greater than 0')
+    .max(10000, 'Received weight cannot exceed 10000 kg'),
+  factoryId: uuid('factory').optional().or(z.literal('').transform(() => undefined)),
+  note: optionalText(300),
+});
+
+export const resolveFactoryReceiptSchema = z.object({
+  note: z.string({ message: 'A note is required' }).trim().min(1, 'A note is required')
+    .max(500, 'Note can be at most 500 characters'),
+});
+
+export const listIncomingBatchesQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const listFactoryReceiptsQuerySchema = z.object({
+  reviewStatus: z.preprocess((v) => (typeof v === 'string' ? v.toUpperCase() : v),
+    z.enum(RECEIPT_REVIEW_STATUSES, { message: `Review status must be one of ${RECEIPT_REVIEW_STATUSES.join(', ')}` }).optional()),
+  flagged: z.enum(['true', 'false'], { message: 'flagged must be true or false' }).optional(),
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
 });

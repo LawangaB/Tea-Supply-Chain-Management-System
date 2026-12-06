@@ -28,6 +28,16 @@ const CENTRES = [
   { code: 'HAN', name: 'Hantane', district: 'Kandy' },
 ];
 
+/** Collection routes (US-019): two active routes per centre. */
+export const ROUTES = [
+  { code: 'GAL-R1', name: 'Galaha North', centre: 'GAL' },
+  { code: 'GAL-R2', name: 'Galaha South', centre: 'GAL' },
+  { code: 'PUS-R1', name: 'Pussellawa East', centre: 'PUS' },
+  { code: 'PUS-R2', name: 'Pussellawa West', centre: 'PUS' },
+  { code: 'HAN-R1', name: 'Hantane Upper', centre: 'HAN' },
+  { code: 'HAN-R2', name: 'Hantane Lower', centre: 'HAN' },
+];
+
 /**
  * Approved green-leaf inspection parameters (US-024/025). standard = Accepted; adjustment = Accepted with
  * adjustment (deductionPct off the weight); outside both = Rejected; outside allowed = invalid reading.
@@ -144,6 +154,18 @@ export async function seed({ log = () => {} } = {}) {
   });
   log('Centres: 3, producer org: 1, green-leaf price: LKR 245/kg (v1, APPROVED)');
 
+  const routes = {};
+  for (const r of ROUTES) {
+    routes[r.code] = await prisma.collectionRoute.create({ data: { code: r.code, name: r.name, centreId: centres[r.centre].id } });
+  }
+  const transporter = await prisma.transporter.create({
+    data: {
+      code: 'TRP-001', name: 'Mahesh Transport Services', companyName: 'Mahesh Transport Services', phone: '0772345678',
+      userId: users.TRN.id,
+    },
+  });
+  log(`Collection routes: ${ROUTES.length}, transporter: ${transporter.code} (linked to the TRN demo user)`);
+
   await prisma.unit.create({ data: { code: '%', name: 'Percent' } });
   const leafParameters = {};
   for (const p of LEAF_PARAMETERS) {
@@ -155,6 +177,22 @@ export async function seed({ log = () => {} } = {}) {
     });
   }
   log(`Leaf quality parameters: ${LEAF_PARAMETERS.length} (ACTIVE)`);
+
+  // US-023 (ESPTSCMS-21): the factory that receives leaf batches and the receipt weight tolerance (v1, ACTIVE):
+  // a received weight more than 2 % away from the collected net weight is flagged for Management review.
+  // The seeded collections below already leave 10 IN_TRANSIT batches to receive.
+  const factory = await prisma.factory.create({
+    data: { code: 'GAL-F1', name: 'Galaha Tea Factory', address: 'Galaha Road, Galaha, Kandy' },
+  });
+  const receiptTolerance = await prisma.tolerance.create({
+    data: {
+      type: 'RECEIPT_WEIGHT', version: 1, value: 2, isPercent: true, status: 'ACTIVE',
+      description: 'Factory receipt weight vs collected net weight',
+      effectiveFrom: new Date('2026-01-01T00:00:00+05:30'),
+      createdById: users.MGT.id, approvedById: users.MGT.id, approvedAt: new Date(),
+    },
+  });
+  log(`Factory: ${factory.code}, receipt weight tolerance: ${Number(receiptTolerance.value)} % (v1, ACTIVE)`);
 
   const producers = {};
   const fields = {};
@@ -187,5 +225,5 @@ export async function seed({ log = () => {} } = {}) {
   }
   log(`Collections: ${HISTORY.length} with green-leaf batch IDs`);
 
-  return { users, centres, org, price, producers, fields, leafParameters };
+  return { users, centres, org, price, producers, fields, leafParameters, routes, transporter, factory, receiptTolerance }; // US-023: factory, receiptTolerance
 }

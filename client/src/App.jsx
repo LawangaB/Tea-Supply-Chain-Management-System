@@ -12,6 +12,11 @@ import RecordCollection from './pages/RecordCollection.jsx';
 import Receipt from './pages/Receipt.jsx';
 import Users from './pages/Users.jsx';
 import Roles from './pages/Roles.jsx';
+import LeafQuality from './pages/LeafQuality.jsx';
+import LeafQualityRules from './pages/LeafQualityRules.jsx';
+import CollectionRequests from './pages/CollectionRequests.jsx';
+// US-023 (ESPTSCMS-21)
+import FactoryReceiving from './pages/FactoryReceiving.jsx';
 import ComingSoon from './pages/ComingSoon.jsx';
 import Forbidden from './pages/Forbidden.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -40,6 +45,9 @@ export default function App() {
               <Route path="producers/new" element={<RequirePermission action="producer:create"><RegisterProducer /></RequirePermission>} />
               <Route path="producers/:id" element={<RequirePermission action="producer:read"><ProducerProfile /></RequirePermission>} />
               <Route path="collections" element={<RequirePermission action="collection:read"><Collections /></RequirePermission>} />
+              <Route path="collection-requests" element={<RequirePermission action="collectionrequest:read"><CollectionRequests /></RequirePermission>} />
+              {/* US-023 (ESPTSCMS-21) */}
+              <Route path="factory-receiving" element={<RequirePermission action="factoryreceipt:read"><FactoryReceiving /></RequirePermission>} />
               <Route path="collections/new" element={<RequirePermission action="collection:create"><RecordCollection /></RequirePermission>} />
               <Route path="collections/:id/receipt" element={<RequirePermission action="receipt:read"><Receipt /></RequirePermission>} />
               <Route path="leaf-quality" element={<RequirePermission action="leafquality:read"><LeafQuality /></RequirePermission>} />

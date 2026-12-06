@@ -22,6 +22,9 @@ const STATUS_TONE = {
   VERIFIED: 'success', ACTIVE: 'success', ACCEPTED: 'success',
   PENDING: 'warning', ADJUSTED: 'warning', IN_TRANSIT: 'info', RECEIVED: 'info',
   REJECTED: 'danger', DEACTIVATED: 'danger',
+  // US-019 collection requests
+  REQUESTED: 'info', SCHEDULED: 'warning', COLLECTED: 'success', CANCELLED: 'neutral',
+  ASSIGNED: 'info',
 };
 const pretty = (s) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
 

@@ -13,8 +13,11 @@ import producersRoutes from './routes/producers.routes.js';
 import fieldsRoutes from './routes/fields.routes.js';
 import harvestsRoutes from './routes/harvests.routes.js';
 import collectionsRoutes from './routes/collections.routes.js';
+import collectionRequestsRoutes from './routes/collectionRequests.routes.js';
 import leafQualityRoutes from './routes/leafQuality.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
+// US-023 (ESPTSCMS-21)
+import factoryReceiptsRoutes from './routes/factoryReceipts.routes.js';
 
 const API = '/api/v1';
 
@@ -39,8 +42,11 @@ export function createApp() {
   app.use(`${API}/fields`, authenticate, fieldsRoutes);
   app.use(`${API}/harvests`, authenticate, harvestsRoutes);
   app.use(`${API}/collections`, authenticate, collectionsRoutes);
+  app.use(`${API}/collection-requests`, authenticate, collectionRequestsRoutes);
   app.use(`${API}/leaf-quality`, authenticate, leafQualityRoutes);
   app.use(`${API}/dashboard`, authenticate, dashboardRoutes);
+  // US-023 (ESPTSCMS-21)
+  app.use(`${API}/factory-receipts`, authenticate, factoryReceiptsRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
