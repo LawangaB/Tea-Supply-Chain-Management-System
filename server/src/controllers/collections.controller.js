@@ -7,7 +7,7 @@ import { todayRange } from '../rules/codes.js';
 import { createCollectionSchema } from '../validation/schemas.js';
 import { recordCollection } from '../services/collection.service.js';
 import { num } from '../serializers.js';
-import { assertUuid, icontains, isUuid, pageParams } from './util.js';
+import { assertUuid, dateParam, icontains, isUuid, pageParams } from './util.js';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
@@ -118,7 +118,7 @@ export async function createCollection(req, res) {
 }
 
 export async function listCollections(req, res) {
-  const { q, producerId, from, to, today, mine } = req.query;
+  const { q, producerId, today, mine } = req.query;
   const { page, limit, skip } = pageParams(req.query);
   const where = {};
 
@@ -131,8 +131,10 @@ export async function listCollections(req, res) {
   if (mine === 'true') where.collectorId = req.user.id;
   const range = {};
   if (today === 'true') Object.assign(range, { gte: todayRange().start, lt: todayRange().end });
-  if (from && !Number.isNaN(Date.parse(from))) range.gte = new Date(from);
-  if (to && !Number.isNaN(Date.parse(to))) range.lte = new Date(to);
+  const fromDate = dateParam(req.query, 'from', 'From date');
+  const toDate = dateParam(req.query, 'to', 'To date');
+  if (fromDate) range.gte = fromDate;
+  if (toDate) range.lte = toDate;
   if (Object.keys(range).length) where.collectedAt = range;
   if (q) {
     const term = icontains(String(q).trim());

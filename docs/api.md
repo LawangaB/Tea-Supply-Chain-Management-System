@@ -22,13 +22,27 @@ Every error has the same shape:
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | Body or field invalid (see `fields`) |
+| 400 | `VALIDATION_ERROR` | Body, query parameter or field invalid (see `fields`); body is not valid JSON |
 | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` | No or expired session; wrong email or password (generic message) |
 | 403 | `FORBIDDEN`, `ACCOUNT_DEACTIVATED` | Role is not allowed, or the record is not the user's own |
 | 404 | `NOT_FOUND` | Unknown id or route |
 | 409 | `CONFLICT`, `PRODUCER_NOT_VERIFIED` | Duplicate (email, NIC…), wrong state (already verified), collecting from an unverified producer |
+| 413 | `PAYLOAD_TOO_LARGE` | Request body over 100 kB |
 | 423 | `ACCOUNT_LOCKED` | 5 failed logins → locked for 15 min |
 | 429 | `RATE_LIMITED` | More than 50 login attempts per IP per 15 min |
+
+Validation rules (US-004, ESPTSCMS-70):
+- `fields` has **at most one entry per field** (the first problem found). `field` is the request property, dotted for
+  nested values (`gps.lat`, `results.MOISTURE`, `fields.0.areaHa`); `_` means the body as a whole (e.g. not a JSON object).
+- Messages are plain language and name the field: `"Full name must be text"`, `"Status must be one of: Active,
+  Deactivated"`, `"Estimated (kg) must be at least 1"`. Schemas with their own wording keep it
+  (`server/src/validation/messages.js` is the default for everything else).
+- Database rules that are also CHECK / unique / foreign-key constraints come back as the same field errors
+  (`collection_request_estimated_kg_check` → `estimatedKg`), never as a 500.
+- List endpoints: `page` must be a whole number ≥ 1 and `limit` 1–100 (default 20); `from` / `to` must be valid
+  dates. Anything else is a 400 on that parameter instead of being ignored.
+- The web client shows each field error under its input and lists any other field errors in a summary at the top of
+  the form (`FormErrors` in `client/src/components/ui.jsx`).
 
 ## Endpoints
 

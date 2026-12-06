@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import './messages.js'; // US-004 (ESPTSCMS-70): plain-language messages for every schema
 import { ROLE_CODES } from '../rules/permissions.js';
 import { COLLECTION_REQUEST_STATUSES, FIELD_STATUSES, LEAF_DECISIONS, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
 import { UUID_RE } from '../controllers/util.js';
