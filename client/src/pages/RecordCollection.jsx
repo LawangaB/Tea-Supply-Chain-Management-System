@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, apiError } from '../api/client.js';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, FieldError, FormField, PageHeader, StatusBadge } from '../components/ui.jsx';
+import { Alert, FieldError, FormErrors, FormField, PageHeader, StatusBadge } from '../components/ui.jsx';
 import { TYPE_LABEL } from '../components/format.js';
 import Icon from '../components/Icon.jsx';
 
@@ -68,7 +68,7 @@ export default function RecordCollection() {
     <div className="weigh" style={{ margin: '0 auto' }}>
       <PageHeader breadcrumb={<><Link to="/collections">Collections</Link> / Weigh &amp; record</>} title="Weigh & record" subtitle="Record a green-leaf collection at the centre." />
       <form className="stack" onSubmit={submit} noValidate>
-        {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+        <FormErrors error={err} inline={['producerId', 'fieldId', 'grossKg', 'tareKg']} />
         {err?.code === 'PRODUCER_NOT_VERIFIED' && <Alert>{err.message}</Alert>}
 
         <div className="card card-body form">

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api, apiError } from '../api/client.js';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, Badge, Empty, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
+import { Alert, Badge, Empty, FormErrors, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { dateTime, kg } from '../components/format.js';
 
@@ -265,7 +265,7 @@ function ConfirmForm({ batch, tolerance, factories, onCancel, onSaved }) {
       <FormField label="Note (optional)" htmlFor="fr-note" error={fe('note')}>
         <input id="fr-note" className={cls(fe('note'))} maxLength={300} value={f.note} onChange={set('note')} placeholder="e.g. wet leaf, weighed at intake bay 2" />
       </FormField>
-      {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+      <FormErrors error={err} inline={['receivedKg', 'factoryId', 'note']} />
       <div className="row">
         <button type="button" className="btn secondary" onClick={onCancel}>Cancel</button>
         <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Confirm receipt'}</button>
@@ -299,7 +299,7 @@ function ResolveForm({ receipt, onCancel, onSaved }) {
         <textarea id="fr-resolve" className={cls(err?.fields.note)} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)}
           placeholder="What was checked and why the weight is accepted" />
       </FormField>
-      {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+      <FormErrors error={err} inline={['note']} />
       <div className="row">
         <button type="button" className="btn secondary" onClick={onCancel}>Close</button>
         <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Resolve'}</button>

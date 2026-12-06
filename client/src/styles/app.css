@@ -175,6 +175,7 @@ textarea.input { height: auto; min-height: 72px; padding: 10px 12px; resize: ver
 .input.invalid { border-color: var(--danger); }
 .input.invalid:focus { outline-color: rgba(192, 57, 43, 0.2); }
 .field-error { color: var(--danger); font-size: 12px; font-weight: 500; }
+.error-list { margin: 6px 0 0; padding-left: 18px; font-weight: 400; }
 .alert { padding: 12px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; }
 .alert.error { background: var(--danger-bg); color: var(--danger); }
 .alert.success { background: var(--success-bg); color: var(--success); }

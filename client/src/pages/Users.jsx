@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api, apiError } from '../api/client.js';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
+import { Alert, FormErrors, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { dateTime } from '../components/format.js';
 
@@ -98,7 +98,7 @@ function UserForm({ roles, user, onCancel, onSaved }) {
   return (
     <form className="card card-body form" style={{ marginBottom: user ? 0 : 16 }} onSubmit={submit} noValidate>
       <h2>{user ? `Edit ${user.fullName}` : 'New user'}</h2>
-      {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+      <FormErrors error={err} inline={['fullName', 'email', 'phone', 'password', 'roles']} />
       <div className="form-grid">
         <FormField label="Full name" error={fe('fullName')}><input className={`input ${fe('fullName') ? 'invalid' : ''}`} value={f.fullName} onChange={set('fullName')} /></FormField>
         <FormField label="Email" error={fe('email')}><input className={`input ${fe('email') ? 'invalid' : ''}`} type="email" value={f.email} onChange={set('email')} disabled={!!user} /></FormField>

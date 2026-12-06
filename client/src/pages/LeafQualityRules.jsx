@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api, apiError } from '../api/client.js';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, Badge, Empty, FormField, Loading, PageHeader } from '../components/ui.jsx';
+import { Alert, Badge, Empty, FormErrors, FormField, Loading, PageHeader } from '../components/ui.jsx';
 import { date } from '../components/format.js';
 
 /**
@@ -298,7 +298,7 @@ function ParameterForm({ mode, item, units, onCancel, onSaved }) {
           <input id="pr-eff" type="date" className={cls('effectiveFrom')} min={todayLk()} value={f.effectiveFrom} onChange={set('effectiveFrom')} />
         </FormField>
       </div>
-      {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+      <FormErrors error={err} inline={['code', 'name', 'unitCode', 'allowedMin', 'allowedMax', 'standardMin', 'standardMax', 'adjustmentMin', 'adjustmentMax', 'deductionPct', 'effectiveFrom']} />
       <div className="row">
         <button type="button" className="btn secondary" onClick={onCancel}>Cancel</button>
         <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save draft'}</button>
@@ -389,7 +389,7 @@ function ApprovalPanel({ draft, current, onCancel, onDone }) {
             onChange={(e) => setReason(e.target.value)} />
         </FormField>
       )}
-      {err?.message && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+      <FormErrors error={err} inline={['effectiveFrom', 'reason']} />
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button type="button" className="btn secondary" onClick={onCancel}>Cancel</button>
         <button className={`btn ${mode === 'reject' ? 'danger' : ''}`} disabled={busy}>

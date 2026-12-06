@@ -19,3 +19,11 @@ export const time = (d) => (d ? new Date(d).toLocaleTimeString('en-GB', { timeZo
 export const initials = (name = '') => name.split(/\s+/).filter((w) => /[A-Za-z]/.test(w[0])).slice(-2).map((w) => w[0]).join('').toUpperCase();
 
 export const TYPE_LABEL = { SMALLHOLDER: 'Smallholder', ESTATE: 'Estate', ORG_MEMBER: 'Producer-org member' };
+
+/** US-004: "fullName" -> "Full name", "producerId" -> "Producer", "fields.0.areaHa" -> "Area (ha)" (same rule as the API). */
+export function fieldLabel(key = '') {
+  const last = String(key).split('.').filter((p) => !/^\d+$/.test(p)).pop() || '';
+  const words = last.replace(/Id$/, '').replace(/Kg$/, ' (kg)').replace(/Pct$/, ' (%)').replace(/Ha$/, ' (ha)')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim().toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Value';
+}

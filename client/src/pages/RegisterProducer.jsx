@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, apiError } from '../api/client.js';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, FieldError, FormField, PageHeader } from '../components/ui.jsx';
+import { FieldError, FormErrors, FormField, PageHeader } from '../components/ui.jsx';
 import { TYPE_LABEL } from '../components/format.js';
 import Icon from '../components/Icon.jsx';
 
@@ -43,7 +43,7 @@ export default function RegisterProducer() {
       <PageHeader breadcrumb={<><Link to="/producers">Producers</Link> / Register</>} title="Register producer"
         subtitle="The producer will be PENDING until Management verifies the documents." />
       <form className="stack" onSubmit={submit} noValidate style={{ maxWidth: 820 }}>
-        {err && <Alert>{Object.keys(err.fields).length ? 'Please correct the highlighted fields.' : err.message}</Alert>}
+        <FormErrors error={err} inline={['type', 'fullName', 'nicOrRegNo', 'phone', 'centreId', 'orgId', 'address', 'fields', 'fields.']} />
         <div className="card card-body form">
           <h2>Producer details</h2>
           <FormField label="Producer type" error={fe('type')}>

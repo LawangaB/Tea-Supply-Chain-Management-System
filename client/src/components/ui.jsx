@@ -1,5 +1,6 @@
 /* Small shared UI pieces. */
 import Icon from './Icon.jsx';
+import { fieldLabel } from './format.js';
 
 export function Loading() {
   return <div className="loading"><div className="spinner" aria-label="Loading" /></div>;
@@ -69,6 +70,37 @@ export function FormField({ label, error, hint, htmlFor, children }) {
 
 export function Alert({ tone = 'error', children }) {
   return children ? <div className={`alert ${tone}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</div> : null;
+}
+
+/**
+ * US-004 (ESPTSCMS-70 / ESPTSCMS-163): the error summary at the top of a form.
+ * - No field errors: the API message (e.g. "Batch GL-… has already been decided").
+ * - Field errors: "Please correct the highlighted fields." and a list of every field error that has no input on this
+ *   form to show it next to, so no message from the API is ever lost.
+ * `inline` = field keys the form shows under its inputs; a key ending in "." covers all keys with that prefix
+ * (e.g. "results." for results.FINE_LEAF).
+ */
+export function FormErrors({ error, inline = [], labels = {} }) {
+  if (!error) return null;
+  const entries = Object.entries(error.fields || {});
+  if (!entries.length) return <Alert>{error.message}</Alert>;
+  const isInline = (k) => inline.some((i) => (i.endsWith('.') ? k.startsWith(i) : k === i));
+  const extra = entries.filter(([k]) => !isInline(k));
+  const text = (k, m) => {
+    if (k === '_') return m;
+    const label = labels[k] ?? fieldLabel(k);
+    return m.toLowerCase().startsWith(label.toLowerCase()) ? m : `${label}: ${m}`;
+  };
+  return (
+    <Alert>
+      {extra.length < entries.length ? 'Please correct the highlighted fields.' : 'Please correct the following:'}
+      {extra.length > 0 && (
+        <ul className="error-list">
+          {extra.map(([k, m]) => <li key={k}>{text(k, m)}</li>)}
+        </ul>
+      )}
+    </Alert>
+  );
 }
 
 export function Empty({ icon = 'leaf', title, children }) {

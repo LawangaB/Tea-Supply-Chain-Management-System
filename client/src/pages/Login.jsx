@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { apiError } from '../api/client.js';
-import { Alert, FormField } from '../components/ui.jsx';
+import { FormErrors, FormField } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
 // Demo shortcuts are only shown in development builds.
@@ -57,7 +57,7 @@ export default function Login() {
           <h1>Sign in</h1>
           <p className="muted" style={{ marginTop: 6 }}>Use the account given to you by your administrator.</p>
           <form className="form card card-body" style={{ marginTop: 20 }} onSubmit={submit} noValidate>
-            <Alert>{error && !Object.keys(error.fields).length ? error.message : null}</Alert>
+            <FormErrors error={error} inline={['email', 'password']} />
             <FormField label="Email" htmlFor="email" error={error?.fields.email}>
               <input id="email" className={`input ${error?.fields.email ? 'invalid' : ''}`} type="email" autoComplete="username"
                 value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />

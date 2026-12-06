@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api, apiError } from '../api/client.js';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, Badge, FormField, Loading, PageHeader } from '../components/ui.jsx';
+import { Alert, Badge, FormErrors, FormField, Loading, PageHeader } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { dateTime } from '../components/format.js';
 
@@ -178,7 +178,7 @@ function RoleEditor({ data, role, onSaved }) {
         </table>
       </div>
       <div className="card-body form" style={{ borderTop: '1px solid var(--border)' }}>
-        {err && <Alert>{err.message}</Alert>}
+        <FormErrors error={err} inline={['reason', 'grants.']} />
         {ok && <Alert tone="success">{ok}</Alert>}
         <FormField label="Reason for the change (optional, saved in the audit log)" htmlFor="role-reason" error={err?.fields.reason}>
           <input id="role-reason" className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="e.g. QO needs the daily totals" />
