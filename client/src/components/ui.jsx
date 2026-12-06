@@ -1,4 +1,5 @@
 /* Small shared UI pieces. */
+import { useEffect } from 'react';
 import Icon from './Icon.jsx';
 import { fieldLabel } from './format.js';
 
@@ -26,6 +27,8 @@ const STATUS_TONE = {
   // US-019 collection requests
   REQUESTED: 'info', SCHEDULED: 'warning', COLLECTED: 'success', CANCELLED: 'neutral',
   ASSIGNED: 'info',
+  // US-007 master data
+  DRAFT: 'warning', RETIRED: 'neutral',
 };
 const pretty = (s) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
 
@@ -113,3 +116,24 @@ export function Empty({ icon = 'leaf', title, children }) {
   );
 }
 
+
+/** Simple dialog: closes on Escape or a click on the backdrop. `footer` holds the action buttons. */
+export function Modal({ title, onClose, children, footer, wide = false }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`modal card ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="card-header">
+          <h2 style={{ margin: 0 }}>{title}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button>
+        </div>
+        <div className="card-body">{children}</div>
+        {footer && <div className="modal-footer">{footer}</div>}
+      </div>
+    </div>
+  );
+}

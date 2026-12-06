@@ -181,6 +181,12 @@ textarea.input { height: auto; min-height: 72px; padding: 10px 12px; resize: ver
 .alert.success { background: var(--success-bg); color: var(--success); }
 .alert.warning { background: var(--warning-bg); color: var(--warning); }
 .alert.info { background: var(--info-bg); color: var(--info); }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(15, 30, 20, 0.45); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.modal { width: 100%; max-width: 480px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.modal.wide { max-width: 760px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+.tabs { margin-bottom: 16px; }
+.history td { background: #fafbf9; }
 .rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
 .rules li { display: flex; align-items: center; gap: 6px; }
 .rules li svg { color: var(--danger); }
