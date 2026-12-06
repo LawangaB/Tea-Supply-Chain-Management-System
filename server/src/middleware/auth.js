@@ -8,17 +8,18 @@ import { ApiError } from './errors.js';
 
 export const COOKIE_NAME = 'st_session';
 
-export function cookieOptions() {
+/** `sessionMinutes`: session timeout from Settings (US-009); the cookie lives as long as the token. */
+export function cookieOptions(sessionMinutes = 480) {
   return {
     httpOnly: true,
     secure: env.isProd, // HTTPS only in production
     sameSite: env.isProd ? 'none' : 'lax', // client and API are on different domains in production
     path: '/',
-    maxAge: 8 * 60 * 60 * 1000,
+    maxAge: sessionMinutes * 60 * 1000,
   };
 }
 
-export const signToken = (user) => jwt.sign({ sub: String(user.id) }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
+export const signToken = (user, sessionMinutes = 480) => jwt.sign({ sub: String(user.id) }, env.jwtSecret, { expiresIn: sessionMinutes * 60 });
 
 function readToken(req) {
   if (req.cookies?.[COOKIE_NAME]) return req.cookies[COOKIE_NAME];

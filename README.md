@@ -61,7 +61,6 @@ cp client/.env.example client/.env    # VITE_API_URL=http://localhost:5000/api/v
 | `DATABASE_URL_TEST` | optional, e.g. `postgresql://smarttea:smarttea@localhost:5432/smarttea_test` | server for `npm test`; unset = embedded PostgreSQL |
 | `PORT` | `5000` | API port |
 | `JWT_SECRET` | long random string | signs session tokens |
-| `JWT_EXPIRES_IN` | `8h` | session length |
 | `CLIENT_URL` | `http://localhost:5173` | allowed CORS origin(s), comma-separated |
 | `NODE_ENV` | `development` / `production` | `production` turns on `Secure; SameSite=None` cookies |
 

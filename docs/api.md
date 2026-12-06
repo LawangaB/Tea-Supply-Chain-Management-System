@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:5000/api/v1` (production: `https://<your-api>.onrender.com/api/v1`)
 
-- **Auth:** `POST /auth/login` sets an `httpOnly` cookie `st_session` (JWT, 8 h). Browsers send it automatically
+- **Auth:** `POST /auth/login` sets an `httpOnly` cookie `st_session` (JWT; lifetime = the session timeout in Settings, default 8 h). Browsers send it automatically
   (`axios` with `withCredentials: true`). For Postman/curl you can also send `Authorization: Bearer <token>`.
 - **Body format:** JSON. Every body is validated with zod.
 - **Permissions:** every route below `/auth` is checked against the Role & Permission Matrix. The actions and their
@@ -28,7 +28,7 @@ Every error has the same shape:
 | 404 | `NOT_FOUND` | Unknown id or route |
 | 409 | `CONFLICT`, `PRODUCER_NOT_VERIFIED` | Duplicate (email, NIC…), wrong state (already verified), collecting from an unverified producer |
 | 413 | `PAYLOAD_TOO_LARGE` | Request body over 100 kB |
-| 423 | `ACCOUNT_LOCKED` | 5 failed logins → locked for 15 min |
+| 423 | `ACCOUNT_LOCKED` | 5 failed logins → locked for 15 min (both configurable in Settings) |
 | 429 | `RATE_LIMITED` | More than 50 login attempts per IP per 15 min |
 
 Validation rules (US-004, ESPTSCMS-70):
@@ -57,8 +57,9 @@ Validation rules (US-004, ESPTSCMS-70):
 | POST | `/auth/login` | public | `{ email, password }` → `200 { user, permissions, menu, producer }` + cookie |
 | POST | `/auth/logout` | anyone | Clears the cookie → `204` |
 | GET | `/auth/me` | signed in | `{ user: { id, fullName, email, phone, roles, roleNames }, permissions: [action], menu: [{ key, label, path, comingInSprint? }], producer }` (`producer` = the FRM user's own producer, else `null`) |
+| GET | `/auth/password-policy` | signed in | US-009 (ESPTSCMS-75): `{ minLength, requireUppercase, requireLowercase, requireNumber, requireSymbol, rules: ["at least 8 characters", ...] }` |
 | PATCH | `/auth/me` | signed in (`profile:update`) | US-006 (ESPTSCMS-72): `{ fullName?, phone? }` (`phone: ""` or `null` clears it). Any other key (email, roles…) → 400. Returns the same payload as `GET /auth/me`. Audited `PROFILE_UPDATED`. There is no `:id`: it is always the signed-in user. |
-| POST | `/auth/password` | signed in (`profile:update`) | US-006: `{ currentPassword, newPassword }` → `204`. New password: ≥ 8 chars with upper case, lower case and a digit; one `newPassword` error names every rule it breaks (e.g. `Password needs at least 8 characters, an uppercase letter and a number`). Wrong current password → 400 on `currentPassword`; same as current → 400 on `newPassword`. Sets `passwordChangedAt`, clears `mustChangePassword`. Audited `PASSWORD_CHANGED` (category SECURITY, no password stored). Rate limited per IP (20 / 15 min). |
+| POST | `/auth/password` | signed in (`profile:update`) | US-006: `{ currentPassword, newPassword }` → `204`. New password must meet the password policy in Settings (default ≥ 8 chars with upper case, lower case and a digit); one `newPassword` error names every rule it breaks (e.g. `Password needs at least 8 characters, an uppercase letter and a number`). Wrong current password → 400 on `currentPassword`; same as current → 400 on `newPassword`. Sets `passwordChangedAt`, clears `mustChangePassword`. Audited `PASSWORD_CHANGED` (category SECURITY, no password stored). Rate limited per IP (20 / 15 min). |
 
 ### Lookups
 | GET | `/lookups` | signed in | `{ centres, orgs, roles }` for forms |
@@ -68,7 +69,7 @@ Validation rules (US-004, ESPTSCMS-70):
 | Method | Path | Body |
 |---|---|---|
 | GET | `/users?q=&role=&status=` | – |
-| POST | `/users` | `{ fullName, email, phone?, password, roles: ["COL", ...] }` – password ≥ 8 chars with upper case, lower case and a digit |
+| POST | `/users` | `{ fullName, email, phone?, password, roles: ["COL", ...] }` – password must meet the password policy in Settings |
 | PATCH | `/users/:id` | any of `{ fullName, phone, password, roles, status: "ACTIVE"\|"DEACTIVATED" }`. Reactivating also clears a lockout. An admin can't deactivate themselves or remove their own ADM role (409). |
 
 ### Roles & permissions – US-002/008 (ESPTSCMS-74), ADM only
@@ -180,6 +181,22 @@ Green-leaf `InspectionParameter` rows, versioned by `code`. A change is a new ro
 | PATCH | `/leaf-quality/parameters/:id` | QO | Any of the fields above except `code`, on a `DRAFT` only (409 otherwise); ranges re-checked on the merged values. Audited `LEAF_PARAMETER_EDITED` |
 | POST | `/leaf-quality/parameters/:id/approve` | MGT | `{ effectiveFrom? }` (default: the proposed date if still ahead, else now; never in the past) → `ACTIVE` with approver + time. Not by the user who proposed it (403). Effective now: older `ACTIVE` versions of the code become `RETIRED` in the same transaction. Audited `LEAF_PARAMETER_APPROVED` |
 | POST | `/leaf-quality/parameters/:id/reject` | MGT | `{ reason }` (3–300 chars) → `REJECTED` ("Return to QO"). Audited `LEAF_PARAMETER_REJECTED` |
+### Settings – US-009 (ESPTSCMS-75), ADM only
+Security settings and technical configuration, stored in `system_setting` (a missing row = the default). The settings
+and their rules are defined in `services/settings.service.js`. Business rules and prices are **not** settings: they have
+their own screens with approval (master data, leaf-quality rules, prices).
+
+| Method | Path | Body / response |
+|---|---|---|
+| GET | `/settings` | `{ items: [{ key, category: SECURITY\|TECHNICAL, group, label, description, type: int\|bool, min?, max?, unit?, value, default, updatedAt, updatedBy: { id, fullName }\|null }] }` |
+| PUT | `/settings` | `{ values: { "security.password.minLength": 12, ... }, reason? }` → same as GET. Each value is checked against its rule (400 on `values.<key>`); unknown keys and business settings (category BUSINESS) → 400; nothing is saved if any value fails. Each changed key is audited `SETTING_UPDATED` (category SECURITY or TECHNICAL, old/new value, reason). |
+
+Keys: `security.password.minLength` (8–64, 8), `security.password.requireUppercase|requireLowercase|requireNumber` (true),
+`security.password.requireSymbol` (false), `security.login.maxFailedAttempts` (3–20, 5), `security.login.lockMinutes`
+(1–1440, 15), `security.session.timeoutMinutes` (15–1440, 480; applies to new sign-ins),
+`technical.systemLog.retentionDays` (30–3650, 365). The password policy applies to new passwords (create user, reset,
+change own); existing passwords keep working.
+
 ### Master data – US-007 (ESPTSCMS-73)
 `:type` = `grades` (TeaGrade) · `tea-parameters` (InspectionParameter, subject FINISHED_TEA) · `tolerances` (Tolerance,
 key = `type`) · `units` (Unit, no status). Any other `:type` → 404. Green-leaf parameters are **not** served here: they

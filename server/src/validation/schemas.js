@@ -4,6 +4,7 @@ import { ROLE_CODES } from '../rules/permissions.js';
 import { APPROVAL_STATUSES, COLLECTION_REQUEST_STATUSES, FIELD_STATUSES, LEAF_DECISIONS, PRODUCER_TYPES, TOLERANCE_TYPES, USER_STATUSES } from '../rules/enums.js';
 import { UUID_RE } from '../controllers/util.js';
 import { RECEIPT_REVIEW_STATUSES } from '../rules/enums.js'; // US-023 (ESPTSCMS-21)
+import { getPasswordPolicy, passwordProblem } from '../services/settings.service.js';
 
 /** Record ids are UUIDs (Postgres). Same messages as the old ObjectId check. */
 export const uuid = (label = 'id') => z.string({ message: `${label} is required` })
@@ -16,22 +17,16 @@ const phone = z.string().trim()
   .optional().or(z.literal('').transform(() => undefined));
 
 /**
- * Password policy: >= 8 chars with upper, lower and a digit. Shown to users by the client (My profile).
- * US-006 + US-004: every rule the password breaks is named in ONE message (one message per field), e.g.
+ * Password policy – US-009 (ESPTSCMS-75): configured by the administrator in Settings (default: >= 8 chars with upper,
+ * lower and a digit) and read at request time, so schemas that contain `password` must be parsed with parseAsync
+ * (validate() does). US-006 + US-004: every rule the password breaks is named in ONE message, e.g.
  * "Password needs at least 8 characters, an uppercase letter and a number".
  */
-export const PASSWORD_RULES = [
-  [(p) => p.length >= 8, 'at least 8 characters'],
-  [(p) => /[a-z]/.test(p), 'a lowercase letter'],
-  [(p) => /[A-Z]/.test(p), 'an uppercase letter'],
-  [(p) => /[0-9]/.test(p), 'a number'],
-];
-const listWords = (w) => (w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]);
 export const password = z.string()
   .max(128, 'Password must be at most 128 characters')
-  .superRefine((p, ctx) => {
-    const missing = PASSWORD_RULES.filter(([ok]) => !ok(p)).map(([, rule]) => rule);
-    if (missing.length) ctx.addIssue({ code: 'custom', message: `Password needs ${listWords(missing)}` });
+  .superRefine(async (p, ctx) => {
+    const problem = passwordProblem(await getPasswordPolicy(), p);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
   });
 
 export const loginSchema = z.object({
@@ -63,6 +58,16 @@ export const createUserSchema = z.object({
   phone,
   password,
   roles,
+});
+
+/**
+ * US-009 (ESPTSCMS-75): { values: { "security.password.minLength": 10, ... }, reason? }. Each value is checked
+ * against its setting's rule in services/settings.service.js (errors on "values.<key>").
+ */
+export const updateSettingsSchema = z.object({
+  values: z.record(z.string(), z.unknown(), { message: 'Values are required' })
+    .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' }),
+  reason: optionalText(300),
 });
 
 /**

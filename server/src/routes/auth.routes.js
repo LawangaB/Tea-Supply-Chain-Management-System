@@ -38,6 +38,7 @@ const optionalAuth = async (req, res, next) => {
 router.post('/login', loginLimiter, validate(loginSchema), auth.login);
 router.post('/logout', optionalAuth, auth.logout);
 router.get('/me', authenticate, auth.me);
+router.get('/password-policy', authenticate, auth.passwordPolicy); // US-009: any signed-in user (shown on My profile)
 // The user is always req.user (no :id), so nobody can edit another user's profile here.
 router.patch('/me', authenticate, authorize('profile:update'), validate(updateProfileSchema), auth.updateMe);
 router.post('/password', passwordLimiter, authenticate, authorize('profile:update'), validate(changePasswordSchema), auth.changePassword);

@@ -55,6 +55,9 @@ const ROUTES = [
   ['patch', `/api/v1/master-data/tolerances/${MISSING}`, 'masterdata:propose', { value: -1 }],
   ['post', `/api/v1/master-data/tea-parameters/${MISSING}/approve`, 'masterdata:approve'],
   ['post', `/api/v1/master-data/grades/${MISSING}/reject`, 'masterdata:approve'],
+  // US-009 (ESPTSCMS-75)
+  ['get', '/api/v1/settings', 'setting:read'],
+  ['put', '/api/v1/settings', 'setting:update', { values: {} }],
 ];
 
 describe('every protected route requires a session (401)', () => {

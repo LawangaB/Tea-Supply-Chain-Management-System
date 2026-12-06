@@ -37,6 +37,10 @@ export const PERMISSIONS = {
   'role:read': { ADM: 'all' },
   'role:update': { ADM: 'all' },
 
+  // Security settings & technical configuration – US-009 (ESPTSCMS-75), M1-R5/R6, ADM only
+  'setting:read': { ADM: 'all' },
+  'setting:update': { ADM: 'all' },
+
   // Register producers (MGT CRU, FRM R(own), COL CR)
   'producer:read': { MGT: 'all', COL: 'all', FRM: 'own' },
   'producer:create': { MGT: 'all', COL: 'all' },
@@ -106,6 +110,8 @@ export const PERMISSION_INFO = {
   'user:update': { module: 'Users & roles', description: 'Edit users, assign roles, deactivate', sensitive: true },
   'role:read': { module: 'Users & roles', description: 'View roles and permissions', sensitive: true },
   'role:update': { module: 'Users & roles', description: 'Change role permissions', sensitive: true },
+  'setting:read': { module: 'Settings', description: 'View security settings and technical configuration', sensitive: true },
+  'setting:update': { module: 'Settings', description: 'Change password policy, sign-in lockout, session timeout and technical settings', sensitive: true },
   'producer:read': { module: 'Producers', description: 'View producers and their fields' },
   'producer:create': { module: 'Producers', description: 'Register producers' },
   'producer:update': { module: 'Producers', description: 'Edit producer details' },
@@ -186,6 +192,7 @@ export const MENU = [
   { key: 'master-data', label: 'Master Data', path: '/master-data', permission: 'masterdata:read' },
   { key: 'users', label: 'Users', path: '/users', permission: 'user:read' },
   { key: 'roles', label: 'Roles & Permissions', path: '/roles', permission: 'role:read' },
+  { key: 'settings', label: 'Settings', path: '/settings', permission: 'setting:read' },
 ];
 
 export function menuFor(roles = [], matrix = PERMISSIONS) {

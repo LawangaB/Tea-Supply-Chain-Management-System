@@ -19,6 +19,7 @@ import dashboardRoutes from './routes/dashboard.routes.js';
 // US-023 (ESPTSCMS-21)
 import factoryReceiptsRoutes from './routes/factoryReceipts.routes.js';
 import masterDataRoutes from './routes/masterData.routes.js';
+import settingsRoutes from './routes/settings.routes.js';
 
 const API = '/api/v1';
 
@@ -49,6 +50,7 @@ export function createApp() {
   // US-023 (ESPTSCMS-21)
   app.use(`${API}/factory-receipts`, authenticate, factoryReceiptsRoutes);
   app.use(`${API}/master-data`, authenticate, masterDataRoutes);
+  app.use(`${API}/settings`, authenticate, settingsRoutes); // US-009 (ESPTSCMS-75)
 
   app.use(notFoundHandler);
   app.use(errorHandler);
