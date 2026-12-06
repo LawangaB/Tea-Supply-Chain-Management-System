@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, Empty, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
+import { Alert, DecisionBadge, Empty, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { dateTime, kg } from '../components/format.js';
 
@@ -50,7 +50,7 @@ export default function Collections() {
                 <tr>
                   <th>Receipt</th><th>Date &amp; time</th><th>Producer</th><th>Field</th>
                   <th className="num">Gross</th><th className="num">Tare</th><th className="num">Net</th>
-                  {showBatch && <th>Batch ID</th>}{showBatch && <th>Status</th>}<th>Collector</th>
+                  {showBatch && <th>Batch ID</th>}{showBatch && <th>Status</th>}<th>Quality</th><th>Collector</th>
                 </tr>
               </thead>
               <tbody>
@@ -65,6 +65,10 @@ export default function Collections() {
                     <td className="num" style={{ fontWeight: 600 }}>{kg(c.netKg)}</td>
                     {showBatch && <td className="mono small nowrap">{c.batchCode}</td>}
                     {showBatch && <td><StatusBadge status={c.batchStatus} /></td>}
+                    <td className="nowrap">
+                      <DecisionBadge decision={c.quality?.decision} />
+                      {c.quality?.deductionPct != null && <div className="muted small">−{c.quality.deductionPct} %</div>}
+                    </td>
                     <td className="small">{c.collector?.fullName}</td>
                   </tr>
                 ))}
