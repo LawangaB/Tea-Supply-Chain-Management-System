@@ -11,6 +11,7 @@ import { prisma } from '../config/db.js';
 import { ApiError } from '../middleware/errors.js';
 import { assessReceipt, toleranceText } from '../rules/factoryReceipt.js';
 import { roundKg } from '../rules/netWeight.js';
+import { canTransition, fromStatuses } from '../rules/transitions.js';
 import { audit } from '../services/audit.js';
 import { TX_OPTIONS } from '../services/collection.service.js';
 import { factoryReceiptOut, incomingBatchOut, toleranceOut } from '../serializers.js';
@@ -111,7 +112,7 @@ export async function confirmReceipt(req, res) {
   const saved = await prisma.$transaction(async (tx) => {
     const batch = await tx.greenLeafBatch.findUnique({ where: { id: req.params.batchId }, include: BATCH_INCLUDE });
     if (!batch) throw ApiError.notFound('Batch not found');
-    if (batch.status !== 'IN_TRANSIT') {
+    if (!canTransition('greenLeafBatch', batch.status, 'RECEIVED')) {
       throw ApiError.conflict(`Batch ${batch.batchCode} is ${batch.status}; only IN_TRANSIT batches can be received`);
     }
 
@@ -122,7 +123,9 @@ export async function confirmReceipt(req, res) {
     const result = assessReceipt(batch.netKg, receivedKg, tolerance);
 
     // Race guard: only one confirmation can move the batch out of IN_TRANSIT.
-    const moved = await tx.greenLeafBatch.updateMany({ where: { id: batch.id, status: 'IN_TRANSIT' }, data: { status: 'RECEIVED' } });
+    const moved = await tx.greenLeafBatch.updateMany({
+      where: { id: batch.id, status: { in: fromStatuses('greenLeafBatch', 'RECEIVED') } }, data: { status: 'RECEIVED' },
+    });
     if (moved.count === 0) throw ApiError.conflict(`Batch ${batch.batchCode} has already been received`);
 
     const receipt = await tx.factoryReceipt.create({
@@ -181,14 +184,14 @@ export async function resolveReceipt(req, res) {
   const saved = await prisma.$transaction(async (tx) => {
     const r = await tx.factoryReceipt.findUnique({ where: { id: req.params.id }, include: { batch: { select: { batchCode: true } } } });
     if (!r) throw ApiError.notFound('Factory receipt not found');
-    if (r.reviewStatus !== 'PENDING') {
+    if (!canTransition('receiptReview', r.reviewStatus, 'RESOLVED')) {
       throw ApiError.conflict(r.reviewStatus === 'RESOLVED'
         ? 'This receipt has already been resolved'
         : 'This receipt is within tolerance and needs no review');
     }
     const reviewedAt = new Date();
     const updated = await tx.factoryReceipt.updateMany({
-      where: { id: r.id, reviewStatus: 'PENDING' },
+      where: { id: r.id, reviewStatus: { in: fromStatuses('receiptReview', 'RESOLVED') } },
       data: { reviewStatus: 'RESOLVED', reviewNote: note, reviewedById: req.user.id, reviewedAt },
     });
     if (updated.count === 0) throw ApiError.conflict('This receipt has already been resolved');

@@ -25,7 +25,9 @@ server/
   docker-compose.yml    optional local PostgreSQL 17
   src/app.js            Express app (helmet, CORS, cookies, /api/health, /api/v1)
   src/config/           env + the shared PrismaClient (db.js)
-  src/rules/            business rules: permissions.js (role matrix), netWeight.js, codes.js (ID formats), enums.js
+  src/rules/            shared business rules, pure and unit-tested (index.js lists them): codes.js (ID formats),
+                        netWeight.js, transitions.js (allowed status changes), pricing.js (exact money maths),
+                        factoryReceipt.js, leafQuality.js, permissions.js (role matrix), enums.js
   src/services/         atomic counters, audit log, transactional collection recording
   src/serializers.js    database rows → API JSON (keeps `_id`, numbers for decimals)
   src/controllers/ routes/ middleware/ validation/

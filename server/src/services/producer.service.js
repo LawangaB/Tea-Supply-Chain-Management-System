@@ -2,6 +2,7 @@
 import { prisma } from '../config/db.js';
 import { ApiError } from '../middleware/errors.js';
 import { audit } from './audit.js';
+import { fromStatuses } from '../rules/transitions.js';
 
 /**
  * Moves a PENDING producer to VERIFIED or REJECTED and writes the audit entry in the same transaction.
@@ -14,7 +15,7 @@ export async function decideVerification({ req, producerId, decision, reason = n
   const status = decision === 'verify' ? 'VERIFIED' : 'REJECTED';
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.producer.updateMany({
-      where: { id: producerId, verificationStatus: 'PENDING' },
+      where: { id: producerId, verificationStatus: { in: fromStatuses('producerVerification', status) } },
       data: {
         verificationStatus: status,
         verifiedById: req.user.id,

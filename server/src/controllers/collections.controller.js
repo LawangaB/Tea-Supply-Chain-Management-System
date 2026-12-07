@@ -4,6 +4,7 @@ import { assertOwnProducer, ownProducerIds } from '../middleware/auth.js';
 import { can } from '../rules/permissions.js';
 import { weightErrors, roundKg } from '../rules/netWeight.js';
 import { todayRange } from '../rules/codes.js';
+import { canTransition } from '../rules/transitions.js';
 import { createCollectionSchema } from '../validation/schemas.js';
 import { recordCollection } from '../services/collection.service.js';
 import { num } from '../serializers.js';
@@ -104,7 +105,7 @@ export async function createCollection(req, res) {
     const request = await prisma.collectionRequest.findUnique({ where: { id: data.requestId } });
     const problem = !request ? 'Collection request not found'
       : request.producerId !== producer.id ? 'Collection request is for another producer'
-        : !['REQUESTED', 'SCHEDULED'].includes(request.status) ? `Collection request ${request.requestNo} is ${request.status.toLowerCase()}`
+        : !canTransition('collectionRequest', request.status, 'COLLECTED') ? `Collection request ${request.requestNo} is ${request.status.toLowerCase()}`
           : null;
     if (problem) throw ApiError.badRequest('Validation failed', [{ field: 'requestId', message: problem }]);
   }

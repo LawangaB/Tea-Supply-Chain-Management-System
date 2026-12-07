@@ -19,3 +19,7 @@ export const APPROVAL_STATUSES = ['DRAFT', 'ACTIVE', 'REJECTED', 'RETIRED'];
 export const AUDIT_CATEGORIES = ['BUSINESS', 'SECURITY', 'TECHNICAL'];
 export const INSPECTION_SUBJECTS = ['GREEN_LEAF', 'FINISHED_TEA'];
 export const TOLERANCE_TYPES = ['RECEIPT_WEIGHT', 'PROCESSING_VARIANCE', 'STOCK_COUNT'];
+// ESPTSCMS-140: used by the shared rules in transitions.js and pricing.js
+export const FARMER_PAYMENT_STATUSES = ['PREPARED', 'APPROVED', 'REJECTED', 'PAID'];
+export const ADJUSTMENT_RULE_TYPES = ['BONUS', 'DEDUCTION'];
+export const ADJUSTMENT_BASES = ['PER_KG', 'PERCENT', 'FIXED'];

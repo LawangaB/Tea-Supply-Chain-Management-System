@@ -19,6 +19,13 @@ export const BATCH_CODE_RE = /^GL-\d{4}-(0[1-9]|1[0-2])-\d{4,}$/;
 export const RECEIPT_NO_RE = /^RC-\d{5,}$/;
 export const PRODUCER_CODE_RE = /^PRD-\d{5,}$/;
 
+/** { year, month, seq } of a batch code such as GL-2026-11-0042, or null when it is not one (ESPTSCMS-140). */
+export function parseBatchCode(code) {
+  if (typeof code !== 'string' || !BATCH_CODE_RE.test(code)) return null;
+  const [, year, month, seq] = code.split('-');
+  return { year: Number(year), month: Number(month), seq: Number(seq) };
+}
+
 /** GL-YYYY-MM-NNNN */
 export const formatBatchCode = (date, seq) => `${batchCounterKey(date)}-${String(seq).padStart(4, '0')}`;
 /** RC-NNNNN */

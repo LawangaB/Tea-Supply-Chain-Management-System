@@ -13,17 +13,18 @@
  */
 import { roundKg } from './netWeight.js';
 import { LEAF_DECISIONS } from './enums.js';
+import { fromStatuses } from './transitions.js';
 
 export { LEAF_DECISIONS };
 /** Batch status each decision moves a green-leaf batch to. */
 export const BATCH_STATUS_FOR = { ACCEPTED: 'ACCEPTED', ACCEPTED_WITH_ADJUSTMENT: 'ADJUSTED', REJECTED: 'REJECTED' };
 /** Batches the quality officer may still decide (RECEIVED once factory receipt, US-023, is in use). */
-export const DECIDABLE_STATUSES = ['IN_TRANSIT', 'RECEIVED'];
+export const DECIDABLE_STATUSES = fromStatuses('greenLeafBatch', 'ACCEPTED'); // IN_TRANSIT, RECEIVED
 /**
  * US-024 (ESPTSCMS-47): only leaf that passed inspection may go to processing (Sprint 3). A REJECTED batch, or one
  * that has not been inspected yet, cannot; processing must check this inside its transaction.
  */
-export const PROCESSABLE_STATUSES = ['ACCEPTED', 'ADJUSTED'];
+export const PROCESSABLE_STATUSES = fromStatuses('greenLeafBatch', 'CONSUMED'); // ACCEPTED, ADJUSTED
 export const canProceedToProcessing = (batchStatus) => PROCESSABLE_STATUSES.includes(batchStatus);
 
 const n = (v) => (v === null || v === undefined ? null : Number(v));
