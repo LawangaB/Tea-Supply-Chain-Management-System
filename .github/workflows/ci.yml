@@ -5,9 +5,14 @@ on:
   push:
     branches: [main]
 
+# A new push to a pull request cancels the run for the previous push.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   server:
-    name: Server tests
+    name: Server tests # keep the name: branch protection refers to it
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -37,6 +42,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci # postinstall runs prisma generate
+      - run: npm run lint
       - name: Apply migrations (checks they deploy cleanly on an empty database)
         run: npx prisma migrate deploy
         env:

@@ -1,0 +1,54 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "oxc",
+    "import",
+    "node",
+    "vitest"
+  ],
+  "env": {
+    "node": true,
+    "es2024": true
+  },
+  "ignorePatterns": [
+    "src/generated/**",
+    "node_modules/**",
+    "coverage/**"
+  ],
+  "rules": {
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrors": "none"
+      }
+    ],
+    "eqeqeq": [
+      "error",
+      "smart"
+    ],
+    "no-var": "error",
+    "prefer-const": "error",
+    "vitest/valid-expect": [
+      "error",
+      {
+        "maxArgs": 2
+      }
+    ],
+    "vitest/expect-expect": [
+      "warn",
+      {
+        "assertFunctionNames": ["expect", "expectError"]
+      }
+    ],
+    "vitest/no-standalone-expect": [
+      "warn",
+      {
+        "additionalTestBlockFunctions": ["beforeAll"]
+      }
+    ],
+    "vitest/no-conditional-expect": "off",
+    "vitest/require-to-throw-message": "off"
+  }
+}

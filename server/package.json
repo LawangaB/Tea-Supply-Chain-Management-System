@@ -8,6 +8,10 @@
     "start": "node index.js",
     "seed": "node src/seed/run.js",
     "test": "vitest run",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test:watch": "vitest",
     "dev:memory": "node src/seed/memory.js",
     "dev:local": "docker compose up -d --wait && prisma migrate deploy && node src/seed/run.js && nodemon index.js",
@@ -37,6 +41,8 @@
   "devDependencies": {
     "embedded-postgres": "17.11.0-beta.19",
     "nodemon": "^3.1.14",
+    "oxlint": "^1.96.0",
+    "prettier": "^3.10.2",
     "prisma": "7.10.1",
     "supertest": "^7.3.1",
     "vitest": "^5.1.0"

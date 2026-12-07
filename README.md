@@ -12,7 +12,8 @@ green-leaf weighing with batch IDs and printable receipts.
 | `client/` | React 19 + Vite, react-router-dom 7, axios, qrcode.react |
 | `server/` | Node 20+ / Express 5 (ES modules), PostgreSQL 17 (Neon) via Prisma 7, zod, JWT in an httpOnly cookie, bcryptjs, helmet, express-rate-limit |
 | Tests | Vitest + Supertest on real PostgreSQL: embedded-postgres locally (no Docker needed), a service container in CI |
-| CI | GitHub Actions: server tests and client lint + build on every pull request |
+| Lint / format | oxlint (server and client), Prettier (shared `.prettierrc.json`) |
+| CI | GitHub Actions on every pull request: server lint + tests, client lint + build |
 
 ```
 server/
@@ -82,8 +83,29 @@ cd server && npm run db:generate                          # regenerate the Prism
 
 # Tests (each test file gets its own schema, migrated and dropped afterwards)
 cd server && npm test
-cd client && npm run lint && npm run build
+cd client && npm run build
 ```
+
+### Lint and format
+Both apps use the same commands. Run them from `server/` or `client/`.
+
+| Command | What it does |
+|---|---|
+| `npm run lint` | [oxlint](https://oxc.rs/docs/guide/usage/linter): errors fail CI. The rules are in `.oxlintrc.json`. |
+| `npm run lint:fix` | Fixes the lint problems that can be fixed automatically |
+| `npm run format` | Rewrites the files with [Prettier](https://prettier.io). The shared rules are in the root `.prettierrc.json` (single quotes, 120 columns). |
+| `npm run format:check` | Lists the files Prettier would change, without changing them |
+
+Existing code has not been reformatted yet, so only run `npm run format` on files you are already changing.
+Formatting is not checked in CI. `.editorconfig` sets indentation and whitespace for any editor.
+
+### CI
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every pull request and on every push to `main`:
+- **Server tests**: `npm ci`, `npm run lint`, migrations on a fresh PostgreSQL 17, a check that the schema matches the migrations, then `npm test`
+- **Client lint & build**: `npm ci`, `npm run lint`, `npm run build`
+
+A new push to a pull request cancels the run for the previous push. To stop a failing pull request from being merged,
+a repository admin must protect `main` under *Settings → Branches* and require both checks.
 
 ## Demo accounts
 Password for every account: **`Demo@1234`**
