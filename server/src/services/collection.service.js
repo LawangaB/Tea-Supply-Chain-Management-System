@@ -1,6 +1,7 @@
 import { prisma } from '../config/db.js';
 import { computeNetKg, roundKg } from '../rules/netWeight.js';
 import { batchCounterKey, formatBatchCode, formatReceiptNo } from '../rules/codes.js';
+import { fromStatuses } from '../rules/transitions.js';
 import { nextSeq } from './counter.js';
 import { audit } from './audit.js';
 import { ApiError } from '../middleware/errors.js';
@@ -44,7 +45,7 @@ export async function recordCollection({ req, producer, field, grossKg, tareKg, 
     // US-019: the request this collection fulfils becomes COLLECTED (conditional: only if still open).
     if (requestId) {
       const { count } = await tx.collectionRequest.updateMany({
-        where: { id: requestId, producerId: producer.id, status: { in: ['REQUESTED', 'SCHEDULED'] } },
+        where: { id: requestId, producerId: producer.id, status: { in: fromStatuses('collectionRequest', 'COLLECTED') } },
         data: { status: 'COLLECTED' },
       });
       if (count !== 1) throw ApiError.badRequest('Validation failed', [{ field: 'requestId', message: 'Collection request is no longer open' }]);

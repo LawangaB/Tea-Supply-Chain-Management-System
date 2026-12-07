@@ -1,13 +1,19 @@
 import { ZodError } from 'zod';
 import { Prisma } from '../generated/prisma/index.js';
 
+/** US-004: at most one message per field – the first one found (schema order, then business rules). */
+function uniqueFields(fields = []) {
+  const seen = new Set();
+  return fields.filter((f) => !seen.has(f.field) && seen.add(f.field));
+}
+
 /** Throw this from anywhere; the error handler turns it into {error:{code,message,fields}}. */
 export class ApiError extends Error {
   constructor(status, code, message, fields = []) {
     super(message);
     this.status = status;
     this.code = code;
-    this.fields = fields;
+    this.fields = uniqueFields(fields);
   }
   static badRequest(message, fields = []) { return new ApiError(400, 'VALIDATION_ERROR', message, fields); }
   static unauthorized(message = 'Authentication required') { return new ApiError(401, 'UNAUTHENTICATED', message); }
@@ -16,8 +22,12 @@ export class ApiError extends Error {
   static conflict(message, fields = []) { return new ApiError(409, 'CONFLICT', message, fields); }
 }
 
+/**
+ * Field errors from a ZodError: one entry per field (the first problem found), in schema order.
+ * A problem with the body as a whole (not a single field) is reported on field "_".
+ */
 export function zodFields(err) {
-  return err.issues.map((i) => ({ field: i.path.join('.') || '_', message: i.message }));
+  return uniqueFields(err.issues.map((i) => ({ field: i.path.join('.') || '_', message: i.message })));
 }
 
 export function notFoundHandler(req, res) {
@@ -44,8 +54,10 @@ function pgDetails(err) {
  * (Prisma's defaults, and our CHECKs in the db_rules migration): app_user_email_key → email,
  * collection_field_id_fkey → fieldId, collection_net_kg_check → netKg.
  */
-const TABLES = ['green_leaf_batch', 'quality_inspection', 'collection_centre', 'producer_org', 'price_version', 'collection',
-  'app_user', 'audit_log', 'producer', 'counter', 'field'];
+const TABLES = ['green_leaf_batch', 'quality_inspection', 'inspection_parameter', 'inspection_result', 'collection_centre',
+  'collection_request', 'collection_route', 'factory_receipt', 'producer_org', 'price_version', 'role_permission', 'collection',
+  'app_user', 'audit_log', 'producer', 'harvest', 'tolerance', 'tea_grade', 'unit', 'counter', 'factory', 'field']
+  .sort((a, b) => b.length - a.length); // longest first: "collection_request_…" is not on "collection"
 function fieldOf({ constraint, target, table: errTable }) {
   if (!constraint) return target ? camel(String(target)) : '_';
   let rest = constraint.replace(/_(key|fkey|check)$/, '');
@@ -66,6 +78,17 @@ const CHECK_MESSAGES = {
   deductionPct: 'Deduction must be between 0 and 100 %',
   orgId: 'Producer organisation is required for organisation members',
   roles: 'At least one role is required',
+  // Sprint 2 tables (US-019, US-023, US-027)
+  receivedKg: 'Received weight must be greater than 0 and at most 10000 kg',
+  cancelReason: 'A reason is required to cancel',
+  scheduledAt: 'Scheduled requests need a date and time',
+  rejectionReason: 'A reason is required to reject',
+  reviewStatus: 'Flagged receipts must be reviewed',
+  allowed: 'Allowed minimum must not be greater than the maximum',
+  standard: 'Standard range must lie inside the allowed range',
+  adjustment: 'Adjustment range must lie inside the allowed range',
+  version: 'Version must be 1 or more',
+  gps: 'Latitude must be between -90 and 90 and longitude between -180 and 180',
 };
 
 /** Prisma / Postgres errors → the same API errors the Mongo version produced. */
@@ -99,7 +122,9 @@ export function errorHandler(err, req, res, next) {
   if (err instanceof ZodError) {
     e = ApiError.badRequest('Validation failed', zodFields(err));
   } else if (err?.type === 'entity.parse.failed') {
-    e = ApiError.badRequest('Malformed JSON body');
+    e = ApiError.badRequest('The request body is not valid JSON');
+  } else if (err?.type === 'entity.too.large') {
+    e = new ApiError(413, 'PAYLOAD_TOO_LARGE', 'The request is too large');
   } else if (!(err instanceof ApiError)) {
     e = fromDatabase(err) ?? err;
   }

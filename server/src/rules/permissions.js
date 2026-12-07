@@ -21,7 +21,13 @@ export const ROLES = {
 };
 export const ROLE_CODES = Object.keys(ROLES);
 
+/** Every role, own scope: actions a user performs on their own account only. */
+const EVERY_ROLE_OWN = Object.fromEntries(ROLE_CODES.map((r) => [r, 'own']));
+
 export const PERMISSIONS = {
+  // US-006 (ESPTSCMS-72): manage my own profile and password. Always the signed-in user (no :id).
+  'profile:update': EVERY_ROLE_OWN,
+
   // Create/deactivate users, assign roles (ADM CRUD)
   'user:read': { ADM: 'all' },
   'user:create': { ADM: 'all' },
@@ -30,6 +36,10 @@ export const PERMISSIONS = {
   // Configure roles and permissions – US-002/008 (ESPTSCMS-74), ADM only
   'role:read': { ADM: 'all' },
   'role:update': { ADM: 'all' },
+
+  // Security settings & technical configuration – US-009 (ESPTSCMS-75), M1-R5/R6, ADM only
+  'setting:read': { ADM: 'all' },
+  'setting:update': { ADM: 'all' },
 
   // Register producers (MGT CRU, FRM R(own), COL CR)
   'producer:read': { MGT: 'all', COL: 'all', FRM: 'own' },
@@ -80,15 +90,28 @@ export const PERMISSIONS = {
 
   // Management dashboard (totals)
   'dashboard:read': { MGT: 'all' },
+
+  // Master data with draft -> approval: grades, inspection parameters (grading rules), tolerances, units.
+  // US-007 (ESPTSCMS-73), US-027 (ESPTSCMS-87). FAC / WH view only; QO proposes; MGT proposes and approves.
+  'masterdata:read': { ADM: 'all', MGT: 'all', QO: 'all', FAC: 'all', WH: 'all' },
+  'masterdata:propose': { QO: 'all', MGT: 'all' },
+  'masterdata:approve': { MGT: 'all' },
 };
 
 /** Module, description and sensitivity of each action (stored in the `permission` table). */
 export const PERMISSION_INFO = {
+  'profile:update': { module: 'My account', description: 'Edit own name and phone, change own password' },
+  // US-007 (ESPTSCMS-73)
+  'masterdata:read': { module: 'Master data', description: 'View grades, finished-tea parameters, tolerances and units' },
+  'masterdata:propose': { module: 'Master data', description: 'Propose and edit draft master data' },
+  'masterdata:approve': { module: 'Master data', description: 'Approve or reject master data; add units', sensitive: true },
   'user:read': { module: 'Users & roles', description: 'View user accounts', sensitive: true },
   'user:create': { module: 'Users & roles', description: 'Create user accounts', sensitive: true },
   'user:update': { module: 'Users & roles', description: 'Edit users, assign roles, deactivate', sensitive: true },
   'role:read': { module: 'Users & roles', description: 'View roles and permissions', sensitive: true },
   'role:update': { module: 'Users & roles', description: 'Change role permissions', sensitive: true },
+  'setting:read': { module: 'Settings', description: 'View security settings and technical configuration', sensitive: true },
+  'setting:update': { module: 'Settings', description: 'Change password policy, sign-in lockout, session timeout and technical settings', sensitive: true },
   'producer:read': { module: 'Producers', description: 'View producers and their fields' },
   'producer:create': { module: 'Producers', description: 'Register producers' },
   'producer:update': { module: 'Producers', description: 'Edit producer details' },
@@ -166,8 +189,10 @@ export const MENU = [
   { key: 'payments', label: 'Payments', path: '/payments', sprint: 5, roles: ['MGT', 'FRM'] },
   { key: 'transport', label: 'Transport', path: '/transport', sprint: 5, roles: ['MGT', 'WH', 'TRN', 'BUY'] },
   { key: 'reports', label: 'Reports', path: '/reports', sprint: 6, roles: ['ADM', 'MGT'] },
+  { key: 'master-data', label: 'Master Data', path: '/master-data', permission: 'masterdata:read' },
   { key: 'users', label: 'Users', path: '/users', permission: 'user:read' },
   { key: 'roles', label: 'Roles & Permissions', path: '/roles', permission: 'role:read' },
+  { key: 'settings', label: 'Settings', path: '/settings', permission: 'setting:read' },
 ];
 
 export function menuFor(roles = [], matrix = PERMISSIONS) {

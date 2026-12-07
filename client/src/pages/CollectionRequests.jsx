@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api, apiError } from '../api/client.js';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, Empty, FieldError, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
+import { Alert, Empty, FormErrors, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { date, dateTime, kg } from '../components/format.js';
 
@@ -253,7 +253,7 @@ function RequestForm({ ownProducer, onCancel, onSaved }) {
       <FormField label="Notes" htmlFor="cr-notes" error={fe('notes')}>
         <input id="cr-notes" className={cls(fe('notes'))} maxLength={300} value={f.notes} onChange={set('notes')} placeholder="e.g. leaf ready at the roadside by 7 am" />
       </FormField>
-      {err && !Object.keys(err.fields).length && err.code !== 'PRODUCER_NOT_VERIFIED' && <Alert>{err.message}</Alert>}
+      {err?.code !== 'PRODUCER_NOT_VERIFIED' && <FormErrors error={err} inline={['producerId', 'harvestId', 'fieldId', 'preferredDate', 'estimatedKg', 'notes']} />}
       <div className="row">
         <button type="button" className="btn secondary" onClick={onCancel}>Cancel</button>
         <button className="btn" disabled={busy || (!ownProducer && !producer)}>{busy ? 'Saving…' : 'Request collection'}</button>
@@ -363,7 +363,7 @@ function ScheduleForm({ item, onCancel, onSaved }) {
       <FormField label="Notes (optional)" htmlFor="sc-notes" error={fe('notes')}>
         <input id="sc-notes" className={cls(fe('notes'))} maxLength={300} value={f.notes} onChange={set('notes')} />
       </FormField>
-      {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+      <FormErrors error={err} inline={['scheduledAt', 'routeId', 'assignedOfficerId', 'transporterId', 'notes']} />
       <div className="row">
         <button type="button" className="btn secondary" onClick={onCancel}>Close</button>
         <button className="btn" disabled={busy || options.loading}>{busy ? 'Saving…' : rescheduling ? 'Reschedule' : 'Schedule'}</button>
@@ -394,7 +394,7 @@ function CancelForm({ item, onCancel, onSaved }) {
       <FormField label="Reason" htmlFor="cc-reason" error={err?.fields.reason}>
         <textarea id="cc-reason" className={cls(err?.fields.reason)} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormField>
-      <FieldError>{err?.message && !Object.keys(err.fields).length ? err.message : null}</FieldError>
+      <FormErrors error={err} inline={['reason']} />
       <div className="row">
         <button type="button" className="btn secondary" onClick={onCancel}>Keep request</button>
         <button className="btn danger" disabled={busy}>{busy ? 'Saving…' : 'Cancel request'}</button>

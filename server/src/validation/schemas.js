@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import './messages.js'; // US-004 (ESPTSCMS-70): plain-language messages for every schema
 import { ROLE_CODES } from '../rules/permissions.js';
-import { COLLECTION_REQUEST_STATUSES, FIELD_STATUSES, LEAF_DECISIONS, PRODUCER_TYPES, USER_STATUSES } from '../rules/enums.js';
+import { APPROVAL_STATUSES, COLLECTION_REQUEST_STATUSES, FIELD_STATUSES, LEAF_DECISIONS, PRODUCER_TYPES, TOLERANCE_TYPES, USER_STATUSES } from '../rules/enums.js';
 import { UUID_RE } from '../controllers/util.js';
 import { RECEIPT_REVIEW_STATUSES } from '../rules/enums.js'; // US-023 (ESPTSCMS-21)
+import { getPasswordPolicy, passwordProblem } from '../services/settings.service.js';
 
 /** Record ids are UUIDs (Postgres). Same messages as the old ObjectId check. */
 export const uuid = (label = 'id') => z.string({ message: `${label} is required` })
@@ -14,17 +16,37 @@ const phone = z.string().trim()
   .regex(/^\+?[0-9 ]{9,15}$/, 'Enter a valid phone number, e.g. 0771234567')
   .optional().or(z.literal('').transform(() => undefined));
 
-// Password policy: >= 8 chars with upper, lower and a digit.
-const password = z.string()
-  .min(8, 'Password must be at least 8 characters')
-  .max(128)
-  .regex(/[a-z]/, 'Password needs a lowercase letter')
-  .regex(/[A-Z]/, 'Password needs an uppercase letter')
-  .regex(/[0-9]/, 'Password needs a number');
+/**
+ * Password policy – US-009 (ESPTSCMS-75): configured by the administrator in Settings (default: >= 8 chars with upper,
+ * lower and a digit) and read at request time, so schemas that contain `password` must be parsed with parseAsync
+ * (validate() does). US-006 + US-004: every rule the password breaks is named in ONE message, e.g.
+ * "Password needs at least 8 characters, an uppercase letter and a number".
+ */
+export const password = z.string()
+  .max(128, 'Password must be at most 128 characters')
+  .superRefine(async (p, ctx) => {
+    const problem = passwordProblem(await getPasswordPolicy(), p);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
 
 export const loginSchema = z.object({
   email: z.string({ message: 'Email is required' }).trim().toLowerCase().min(1, 'Email is required'),
   password: z.string({ message: 'Password is required' }).min(1, 'Password is required'),
+});
+
+/** US-006 (ESPTSCMS-72): a user edits their own name / phone. Email and roles stay admin-only. */
+export const updateProfileSchema = z.strictObject({
+  fullName: z.string().trim().min(2, 'Full name is required').max(120).optional(),
+  // '' or null clears the phone number.
+  phone: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), z.string().trim()
+    .regex(/^\+?[0-9 ]{9,15}$/, 'Enter a valid phone number, e.g. 0771234567').nullable()).optional(),
+}, { error: (iss) => (iss.code === 'unrecognized_keys' ? 'Only your name and phone number can be changed here' : undefined) })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Nothing to update' });
+
+/** US-006: change own password. The new password must meet the policy. */
+export const changePasswordSchema = z.object({
+  currentPassword: z.string({ message: 'Current password is required' }).min(1, 'Current password is required'),
+  newPassword: password,
 });
 
 const roles = z.array(z.enum(ROLE_CODES)).min(1, 'Select at least one role')
@@ -36,6 +58,16 @@ export const createUserSchema = z.object({
   phone,
   password,
   roles,
+});
+
+/**
+ * US-009 (ESPTSCMS-75): { values: { "security.password.minLength": 10, ... }, reason? }. Each value is checked
+ * against its setting's rule in services/settings.service.js (errors on "values.<key>").
+ */
+export const updateSettingsSchema = z.object({
+  values: z.record(z.string(), z.unknown(), { message: 'Values are required' })
+    .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' }),
+  reason: optionalText(300),
 });
 
 /**
@@ -314,4 +346,100 @@ export const listFactoryReceiptsQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+// --- Master data: US-007 (ESPTSCMS-73): grades, finished-tea parameters, tolerances, units ---
+// Mirrors the CHECKs in the full_schema_rules migration (min <= max per pair, deduction_pct 0..100,
+// tolerance value >= 0, version >= 1 – the version is set by the service) and adds: standard and adjustment
+// ranges must lie inside the allowed range. Whether unitCode exists is checked by the service.
+
+const CODE_RE = /^[A-Z0-9][A-Z0-9_-]*$/;
+const masterCode = (max) => z.string({ message: 'Code is required' }).trim().toUpperCase()
+  .min(1, 'Code is required').max(max, `Code can be at most ${max} characters`)
+  .regex(CODE_RE, 'Use letters, digits, "-" or "_" (e.g. BOPF, COARSE_LEAF)');
+const requiredText = (label, max) => z.string({ message: `${label} is required` }).trim()
+  .min(1, `${label} is required`).max(max, `${label} can be at most ${max} characters`);
+const nullableText = (max) => z.string().trim().max(max).nullable().optional()
+  .transform((v) => (v === '' ? null : v));
+/** numeric(12,3): optional, null clears it. */
+const masterMeasure = z.number({ message: 'Must be a number' }).finite().gt(-1e9).lt(1e9).nullable().optional();
+
+export const gradeSchema = z.object({
+  code: masterCode(20),
+  name: requiredText('Name', 80),
+  description: nullableText(300),
+  sortOrder: z.number({ message: 'Sort order must be a number' }).int().min(0).max(10000).optional().default(0),
+});
+
+const PAIRS = [['allowedMin', 'allowedMax', 'Allowed'], ['standardMin', 'standardMax', 'Standard'], ['adjustmentMin', 'adjustmentMax', 'Adjustment']];
+const has = (v) => v !== null && v !== undefined;
+
+/** Cross-field rules for an inspection parameter (also used on the merged draft when a draft is edited). */
+export function checkParameterRanges(v, ctx) {
+  for (const [lo, hi, label] of PAIRS) {
+    if (has(v[lo]) && has(v[hi]) && v[lo] > v[hi]) {
+      ctx.addIssue({ code: 'custom', path: [hi], message: `${label} max must be greater than or equal to ${label.toLowerCase()} min` });
+    }
+  }
+  for (const [lo, hi, label] of PAIRS.slice(1)) {
+    for (const k of [lo, hi]) {
+      if (!has(v[k])) continue;
+      if (has(v.allowedMin) && v[k] < v.allowedMin) ctx.addIssue({ code: 'custom', path: [k], message: `${label} range must be inside the allowed range (min ${v.allowedMin})` });
+      if (has(v.allowedMax) && v[k] > v.allowedMax) ctx.addIssue({ code: 'custom', path: [k], message: `${label} range must be inside the allowed range (max ${v.allowedMax})` });
+    }
+  }
+}
+
+const parameterShape = {
+  code: masterCode(30),
+  name: requiredText('Name', 80),
+  unitCode: z.string({ message: 'Unit is required' }).trim().min(1, 'Unit is required').max(20),
+  allowedMin: masterMeasure,
+  allowedMax: masterMeasure,
+  standardMin: masterMeasure,
+  standardMax: masterMeasure,
+  adjustmentMin: masterMeasure,
+  adjustmentMax: masterMeasure,
+  deductionPct: z.number({ message: 'Deduction % must be a number' }).min(0, 'Deduction % must be between 0 and 100')
+    .max(100, 'Deduction % must be between 0 and 100').nullable().optional(),
+  isRequired: z.boolean().optional().default(true),
+};
+export const parameterSchema = z.object(parameterShape).superRefine(checkParameterRanges);
+
+export const toleranceSchema = z.object({
+  type: z.enum(TOLERANCE_TYPES, { message: `Type must be one of ${TOLERANCE_TYPES.join(', ')}` }),
+  value: z.number({ message: 'Value must be a number' }).min(0, 'Value must be 0 or more').lt(1e9),
+  isPercent: z.boolean().optional().default(true),
+  description: nullableText(300),
+});
+
+export const unitSchema = z.object({
+  code: z.string({ message: 'Code is required' }).trim().min(1, 'Code is required').max(20)
+    .regex(/^[A-Za-z0-9%/._-]+$/, 'Use letters, digits or % / . _ -'),
+  name: requiredText('Name', 60),
+});
+
+/** Editing a draft: any subset of the values; the key (code / type) of a draft cannot change. */
+const patchOf = (shape, key) => z.strictObject(
+  Object.fromEntries(Object.entries(shape).filter(([k]) => k !== key)
+    .map(([k, s]) => [k, (s instanceof z.ZodDefault ? s.removeDefault() : s).optional()])),
+  { error: (iss) => (iss.code === 'unrecognized_keys' ? `${iss.keys.join(', ')} cannot be changed on a draft` : undefined) },
+).refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Nothing to update' });
+
+export const gradePatchSchema = patchOf(gradeSchema.shape, 'code');
+export const parameterPatchSchema = patchOf(parameterShape, 'code');
+export const tolerancePatchSchema = patchOf(toleranceSchema.shape, 'type');
+
+export const approveMasterDataSchema = z.object({
+  effectiveFrom: z.coerce.date({ message: 'Invalid effective date' }).optional(),
+});
+
+export const rejectMasterDataSchema = z.object({
+  reason: z.string({ message: 'A reason is required' }).trim().min(3, 'A reason is required').max(300),
+});
+
+export const listMasterDataQuerySchema = z.object({
+  status: z.enum(APPROVAL_STATUSES).optional(),
+  code: z.string().trim().max(30).optional(),
+  q: z.string().trim().max(100).optional(),
 });

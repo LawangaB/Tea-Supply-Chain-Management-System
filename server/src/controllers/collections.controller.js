@@ -4,20 +4,60 @@ import { assertOwnProducer, ownProducerIds } from '../middleware/auth.js';
 import { can } from '../rules/permissions.js';
 import { weightErrors, roundKg } from '../rules/netWeight.js';
 import { todayRange } from '../rules/codes.js';
+import { canTransition } from '../rules/transitions.js';
 import { createCollectionSchema } from '../validation/schemas.js';
 import { recordCollection } from '../services/collection.service.js';
 import { num } from '../serializers.js';
-import { assertUuid, icontains, isUuid, pageParams } from './util.js';
+import { assertUuid, dateParam, icontains, isUuid, pageParams } from './util.js';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
-const INCLUDE = {
+// US-024 (ESPTSCMS-22): the latest green-leaf inspection of the delivery's batch. Read-only for everyone who may
+// see the collection, so a farmer sees the result of their own delivery without any leaf-quality permission.
+const latestInspection = (withResults) => ({
+  where: { subject: 'GREEN_LEAF' }, orderBy: { inspectedAt: 'desc' }, take: 1,
+  select: {
+    inspectionNo: true, inspectedAt: true, decision: true, deductionPct: true, decisionReason: true,
+    inspector: { select: { fullName: true } },
+    ...(withResults && {
+      results: {
+        select: { value: true, withinStandard: true, withinAdjustment: true, parameter: { select: { code: true, name: true, unitCode: true } } },
+        orderBy: { parameter: { code: 'asc' } },
+      },
+    }),
+  },
+});
+
+const includeFor = (withResults) => ({
   producer: { select: { id: true, code: true, fullName: true, type: true } },
   field: { select: { id: true, code: true, division: true } },
   centre: { select: { code: true, name: true } },
   collector: { select: { id: true, fullName: true } },
-  batch: { select: { batchCode: true, status: true } },
-};
+  batch: { select: { batchCode: true, status: true, acceptedKg: true, inspections: latestInspection(withResults) } },
+});
+const INCLUDE = includeFor(true);
+const LIST_INCLUDE = includeFor(false);
+
+/** Inspection result of a delivery, or null while the leaf has not been inspected. */
+function qualityOut(batch) {
+  const i = batch?.inspections?.[0];
+  if (!i) return null;
+  return {
+    inspectionNo: i.inspectionNo,
+    inspectedAt: i.inspectedAt,
+    inspector: i.inspector?.fullName ?? null,
+    decision: i.decision,
+    deductionPct: num(i.deductionPct),
+    acceptedKg: num(batch.acceptedKg),
+    reason: i.decisionReason,
+    ...(i.results && {
+      results: i.results.map((r) => ({
+        code: r.parameter.code, name: r.parameter.name, unit: r.parameter.unitCode,
+        value: num(r.value), withinStandard: r.withinStandard, withinAdjustment: r.withinAdjustment,
+      })),
+    }),
+  };
+}
 
 /** Shape used by POST /collections and GET /collections/:id/receipt. */
 function toReceipt(c) {
@@ -34,6 +74,7 @@ function toReceipt(c) {
     grossKg: num(c.grossKg),
     tareKg: num(c.tareKg),
     netKg: num(c.netKg),
+    quality: qualityOut(c.batch),
   };
 }
 
@@ -64,7 +105,7 @@ export async function createCollection(req, res) {
     const request = await prisma.collectionRequest.findUnique({ where: { id: data.requestId } });
     const problem = !request ? 'Collection request not found'
       : request.producerId !== producer.id ? 'Collection request is for another producer'
-        : !['REQUESTED', 'SCHEDULED'].includes(request.status) ? `Collection request ${request.requestNo} is ${request.status.toLowerCase()}`
+        : !canTransition('collectionRequest', request.status, 'COLLECTED') ? `Collection request ${request.requestNo} is ${request.status.toLowerCase()}`
           : null;
     if (problem) throw ApiError.badRequest('Validation failed', [{ field: 'requestId', message: problem }]);
   }
@@ -78,7 +119,7 @@ export async function createCollection(req, res) {
 }
 
 export async function listCollections(req, res) {
-  const { q, producerId, from, to, today, mine } = req.query;
+  const { q, producerId, today, mine } = req.query;
   const { page, limit, skip } = pageParams(req.query);
   const where = {};
 
@@ -91,8 +132,10 @@ export async function listCollections(req, res) {
   if (mine === 'true') where.collectorId = req.user.id;
   const range = {};
   if (today === 'true') Object.assign(range, { gte: todayRange().start, lt: todayRange().end });
-  if (from && !Number.isNaN(Date.parse(from))) range.gte = new Date(from);
-  if (to && !Number.isNaN(Date.parse(to))) range.lte = new Date(to);
+  const fromDate = dateParam(req.query, 'from', 'From date');
+  const toDate = dateParam(req.query, 'to', 'To date');
+  if (fromDate) range.gte = fromDate;
+  if (toDate) range.lte = toDate;
   if (Object.keys(range).length) where.collectedAt = range;
   if (q) {
     const term = icontains(String(q).trim());
@@ -100,7 +143,7 @@ export async function listCollections(req, res) {
   }
 
   const [docs, total, sums] = await Promise.all([
-    prisma.collection.findMany({ where, include: INCLUDE, orderBy: { collectedAt: 'desc' }, skip, take: limit }),
+    prisma.collection.findMany({ where, include: LIST_INCLUDE, orderBy: { collectedAt: 'desc' }, skip, take: limit }),
     prisma.collection.count({ where }),
     prisma.collection.aggregate({ where, _sum: { netKg: true } }),
   ]);

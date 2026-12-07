@@ -13,6 +13,7 @@ import { ApiError } from '../middleware/errors.js';
 import { assertOwnProducer, ownProducerIds } from '../middleware/auth.js';
 import { formatJobNo, formatRequestNo, localParts } from '../rules/codes.js';
 import { roundKg } from '../rules/netWeight.js';
+import { fromStatuses } from '../rules/transitions.js';
 import { audit } from '../services/audit.js';
 import { TX_OPTIONS } from '../services/collection.service.js';
 import { nextSeq } from '../services/counter.js';
@@ -24,7 +25,7 @@ import { assertUuid, icontains } from './util.js';
 export const REQUEST_DAYS_AHEAD = 30;
 /** Clock skew allowed when "now" is picked in the browser as the scheduled time. */
 const PAST_TOLERANCE_MS = 5 * 60 * 1000;
-export const OPEN_STATUSES = ['REQUESTED', 'SCHEDULED'];
+export const OPEN_STATUSES = fromStatuses('collectionRequest', 'CANCELLED'); // REQUESTED, SCHEDULED
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const toDay = (iso) => new Date(`${iso}T00:00:00Z`);

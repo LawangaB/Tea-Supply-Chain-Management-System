@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api, apiError } from '../api/client.js';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, Empty, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
+import { Alert, Empty, FormErrors, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
 import { TYPE_LABEL } from '../components/format.js';
 import Icon from '../components/Icon.jsx';
 import { date, dateTime, kg } from '../components/format.js';
@@ -139,7 +139,7 @@ function VerifyPanel({ producer, onDone, onStale }) {
           </div>
         </div>
       )}
-      {err && !err.fields.reason && <div style={{ marginTop: 10 }}><Alert>{err.message}</Alert></div>}
+      {err && !err.fields.reason && <div style={{ marginTop: 10 }}><FormErrors error={err} inline={['reason']} /></div>}
     </div>
   );
 }
@@ -188,7 +188,7 @@ function FieldForm({ initial, submitLabel, onSubmit, onCancel }) {
         <FormField label="GPS latitude" hint="Optional, e.g. 7.0263" error={gpsError(err, 'lat')}><input className={`input ${gpsError(err, 'lat') ? 'invalid' : ''}`} inputMode="decimal" value={f.lat} onChange={set('lat')} /></FormField>
         <FormField label="GPS longitude" hint="Optional, e.g. 80.6873" error={gpsError(err, 'lng')}><input className={`input ${gpsError(err, 'lng') ? 'invalid' : ''}`} inputMode="decimal" value={f.lng} onChange={set('lng')} /></FormField>
       </div>
-      {err?.message && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+      <FormErrors error={err} inline={['division', 'areaHa', 'variety', 'gps', 'gps.']} />
       <div className="row"><button type="button" className="btn secondary" onClick={onCancel}>Cancel</button><button className="btn" disabled={busy}>{submitLabel}</button></div>
     </form>
   );
@@ -320,7 +320,7 @@ function HarvestsCard({ producer, canRecord }) {
               <input id="h-notes" className={cls('notes')} value={h.notes} onChange={set('notes')} placeholder="Optional" />
             </FormField>
           </div>
-          {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+          <FormErrors error={err} inline={['fieldId', 'harvestDate', 'estimatedKg', 'notes']} />
           <div className="row">
             <button type="button" className="btn secondary" onClick={() => { setOpen(false); setErr(null); }}>Cancel</button>
             <button className="btn" disabled={busy}>Save harvest</button>

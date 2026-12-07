@@ -179,7 +179,14 @@ describe('schema and app stay in sync', () => {
     expect(Object.values($Enums.TransportJobStatus)).toEqual(enums.TRANSPORT_JOB_STATUSES);
     // US-023 (ESPTSCMS-21)
     expect(Object.values($Enums.ReceiptReviewStatus)).toEqual(enums.RECEIPT_REVIEW_STATUSES);
+    expect(Object.values($Enums.ApprovalStatus)).toEqual(enums.APPROVAL_STATUSES);
+    expect(Object.values($Enums.AuditCategory)).toEqual(enums.AUDIT_CATEGORIES);
+    expect(Object.values($Enums.InspectionSubject)).toEqual(enums.INSPECTION_SUBJECTS);
     expect(Object.values($Enums.ToleranceType)).toEqual(enums.TOLERANCE_TYPES);
+    // ESPTSCMS-140
+    expect(Object.values($Enums.FarmerPaymentStatus)).toEqual(enums.FARMER_PAYMENT_STATUSES);
+    expect(Object.values($Enums.AdjustmentRuleType)).toEqual(enums.ADJUSTMENT_RULE_TYPES);
+    expect(Object.values($Enums.AdjustmentBasis)).toEqual(enums.ADJUSTMENT_BASES);
   });
 
   it('passwordHash is never returned unless asked for', async () => {

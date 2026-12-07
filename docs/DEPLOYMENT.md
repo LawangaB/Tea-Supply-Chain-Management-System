@@ -43,7 +43,6 @@ Environment variables:
 | `DATABASE_URL` | Neon **pooled** string from step 1 (`-pooler` host, `?sslmode=require`) |
 | `DIRECT_URL` | Neon **direct** string from step 1 (used by `prisma migrate deploy` during the build) |
 | `JWT_SECRET` | a long random string: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
-| `JWT_EXPIRES_IN` | `8h` |
 | `CLIENT_URL` | the exact client origin, e.g. `https://smart-tea.vercel.app` (no trailing slash; comma-separate several) |
 | `NODE_ENV` | `production` |
 

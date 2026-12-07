@@ -10,7 +10,6 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL, // pooled connection (Neon "-pooler" host) used by the app
   directUrl: process.env.DIRECT_URL, // unpooled connection used by `prisma migrate`
   jwtSecret: process.env.JWT_SECRET || (isTest ? 'test-secret' : undefined),
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   clientUrl: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((s) => s.trim()),
 };
 

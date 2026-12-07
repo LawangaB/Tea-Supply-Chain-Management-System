@@ -61,5 +61,5 @@ All demo accounts use the password **`Demo@1234`**. In development builds the si
 - **"Could someone edit the audit log?"** No. The database itself refuses any change or deletion of audit entries (a trigger),
   even from the application.
 - **"Can a collector type the net weight?"** No. The server computes it and ignores any value the client sends.
-- **"What happens after 5 wrong passwords?"** The account locks for 15 minutes. The error message never reveals whether the
+- **"What happens after 5 wrong passwords?"** The account locks for 15 minutes (ADM can change both numbers under Settings). The error message never reveals whether the
   email exists. Every sign-in is recorded in the audit log.

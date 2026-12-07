@@ -86,6 +86,49 @@ const HISTORY = [
   [0, 8, 'PRD-00420', 0, 76.2, 3.6],
 ];
 
+/*
+ * Master data (US-007 / US-027, ESPTSCMS-73 / -87). ACTIVE version 1 of each, created by the Quality Officer and
+ * approved by Management, effective from 1 Jan 2026.
+ * PLACEHOLDER VALUES – every number below must be confirmed with the client (factory QA standards) before go-live.
+ */
+const MASTER_EFFECTIVE_FROM = new Date('2026-01-01T00:00:00+05:30');
+const UNITS = [{ code: 'kg', name: 'Kilogram' }, { code: '%', name: 'Percent' }, { code: 'g', name: 'Gram' }];
+const GRADES = [
+  { code: 'BOP', name: 'Broken Orange Pekoe', sortOrder: 1 },
+  { code: 'BOPF', name: 'Broken Orange Pekoe Fannings', sortOrder: 2 },
+  { code: 'OP', name: 'Orange Pekoe', sortOrder: 3 },
+  { code: 'FBOP', name: 'Flowery Broken Orange Pekoe', sortOrder: 4 },
+  { code: 'DUST', name: 'Dust', sortOrder: 5 },
+];
+// allowed = valid input, standard = Accepted, adjustment = Accepted with adjustment (deductionPct), else Rejected.
+// Green-leaf parameters are seeded from LEAF_PARAMETERS below (US-024/025/027 own them); only finished tea here.
+const PARAMETERS = [
+  { subject: 'FINISHED_TEA', code: 'FT_MOISTURE', name: 'Moisture content', unitCode: '%',
+    allowedMin: 0, allowedMax: 20, standardMin: 2.5, standardMax: 3.5, adjustmentMin: 3.5, adjustmentMax: 5, deductionPct: 5 },
+  { subject: 'FINISHED_TEA', code: 'FT_STALK_FIBRE', name: 'Stalk and fibre', unitCode: '%',
+    allowedMin: 0, allowedMax: 100, standardMin: 0, standardMax: 2, adjustmentMin: 2, adjustmentMax: 4, deductionPct: 3 },
+];
+// RECEIPT_WEIGHT is seeded with the factory below (US-023).
+const TOLERANCES = [
+  { type: 'PROCESSING_VARIANCE', value: 5, isPercent: true, description: 'Processing input vs output + by-product + loss' },
+  { type: 'STOCK_COUNT', value: 0.5, isPercent: true, description: 'Physical stock count vs system balance' },
+];
+
+async function seedMasterData(users) {
+  const approved = {
+    version: 1, status: 'ACTIVE', effectiveFrom: MASTER_EFFECTIVE_FROM,
+    createdById: users.QO.id, approvedById: users.MGT.id, approvedAt: MASTER_EFFECTIVE_FROM,
+  };
+  await prisma.unit.createMany({ data: UNITS });
+  const grades = {};
+  for (const g of GRADES) grades[g.code] = await prisma.teaGrade.create({ data: { ...g, ...approved } });
+  const parameters = {};
+  for (const p of PARAMETERS) parameters[p.code] = await prisma.inspectionParameter.create({ data: { ...p, ...approved } });
+  const tolerances = {};
+  for (const t of TOLERANCES) tolerances[t.type] = await prisma.tolerance.create({ data: { ...t, ...approved } });
+  return { grades, parameters, tolerances };
+}
+
 function atLocal(daysAgo, hour) {
   // Sri Lanka is UTC+05:30 all year.
   const d = new Date(Date.now() - daysAgo * 86400000);
@@ -143,6 +186,9 @@ export async function seed({ log = () => {} } = {}) {
   }
   log(`Users: ${DEMO_USERS.length} (password ${DEMO_PASSWORD})`);
 
+  const masterData = await seedMasterData(users);
+  log(`Master data: ${UNITS.length} units, ${GRADES.length} grades, ${PARAMETERS.length} inspection parameters, ${TOLERANCES.length} tolerances (ACTIVE, placeholders)`);
+
   const centres = {};
   for (const c of CENTRES) centres[c.code] = await prisma.collectionCentre.create({ data: c });
   const org = await prisma.producerOrg.create({ data: { regNo: 'TSHDS/KY/0107', name: "Galaha Tea Smallholders' Development Society" } });
@@ -166,7 +212,7 @@ export async function seed({ log = () => {} } = {}) {
   });
   log(`Collection routes: ${ROUTES.length}, transporter: ${transporter.code} (linked to the TRN demo user)`);
 
-  await prisma.unit.create({ data: { code: '%', name: 'Percent' } });
+  // Unit '%' comes from the master data above.
   const leafParameters = {};
   for (const p of LEAF_PARAMETERS) {
     leafParameters[p.code] = await prisma.inspectionParameter.create({
@@ -193,6 +239,9 @@ export async function seed({ log = () => {} } = {}) {
     },
   });
   log(`Factory: ${factory.code}, receipt weight tolerance: ${Number(receiptTolerance.value)} % (v1, ACTIVE)`);
+  // One view of all seeded master data (US-007): green-leaf parameters and the receipt tolerance are seeded above.
+  Object.assign(masterData.parameters, leafParameters);
+  masterData.tolerances.RECEIPT_WEIGHT = receiptTolerance;
 
   const producers = {};
   const fields = {};
@@ -225,5 +274,5 @@ export async function seed({ log = () => {} } = {}) {
   }
   log(`Collections: ${HISTORY.length} with green-leaf batch IDs`);
 
-  return { users, centres, org, price, producers, fields, leafParameters, routes, transporter, factory, receiptTolerance }; // US-023: factory, receiptTolerance
+  return { users, centres, org, price, producers, fields, leafParameters, routes, transporter, factory, receiptTolerance, masterData }; // US-023: factory, receiptTolerance; US-007: masterData
 }

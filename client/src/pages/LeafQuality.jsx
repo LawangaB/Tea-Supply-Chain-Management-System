@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api, apiError } from '../api/client.js';
 import { useFetch } from '../api/useFetch.js';
-import { Alert, Badge, Empty, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
+import { Alert, Badge, Empty, FormErrors, FormField, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { dateTime, kg } from '../components/format.js';
 
@@ -225,7 +225,7 @@ function DecisionForm({ batch, parameters, onCancel, onSaved }) {
           Available for processing after this decision: <strong>{acceptedKg == null ? '—' : kg(acceptedKg, 3)}</strong> of {kg(baseKg, 3)}
         </div>
       )}
-      {err && !Object.keys(err.fields).length && <Alert>{err.message}</Alert>}
+      <FormErrors error={err} inline={['results.', 'decision', 'deductionPct', 'reason', 'notes']} />
       <div className="row">
         <button type="button" className="btn secondary" onClick={onCancel}>Cancel</button>
         <button className="btn" disabled={busy || !final || (overriding && !reason.trim())}>
