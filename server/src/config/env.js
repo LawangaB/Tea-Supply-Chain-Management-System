@@ -11,6 +11,8 @@ export const env = {
   directUrl: process.env.DIRECT_URL, // unpooled connection used by `prisma migrate`
   jwtSecret: process.env.JWT_SECRET || (isTest ? 'test-secret' : undefined),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
+  // Connections per serverless instance (Vercel). Neon's pooler ("-pooler" host) multiplexes them, so keep this small.
+  serverlessPoolSize: Number(process.env.DB_POOL_SIZE) || 5,
   clientUrl: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((s) => s.trim()),
 };
 
