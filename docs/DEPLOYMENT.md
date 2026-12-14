@@ -1,6 +1,50 @@
 # Deployment notes (ESPTSCMS-148) – free tier
 
-Architecture: **Neon** (serverless PostgreSQL, free plan) ← **Render** web service (Express API + Prisma) ← **Vercel or Netlify** (static React build).
+Two supported setups. Both use **Neon** for PostgreSQL (section 1).
+
+- **A. Everything on Vercel (recommended)**: one Vercel project serves the React build and runs the Express API as a
+  Vercel Function under `/api` on the same domain. One platform, one URL, and the session cookie is first-party, so
+  sign-in also works in Safari and in browsers that block third-party cookies. See section 0.
+- **B. Split**: API on Render, client on Vercel or Netlify (sections 2 and 3). The client and API are on different
+  domains, so the cookie is cross-site (`SameSite=None`).
+
+## 0. Everything on Vercel (setup A)
+How it works: `vercel.json` (repo root) installs `client/` and `server/`, builds the client into `client/dist`, and sends
+every `/api/*` request to `api/index.mjs`, which exports the Express app from `server/src/serverless.js`. That handler
+opens the database connection on the first request and reuses it. Locally nothing changes: `cd server && npm start`.
+
+1. Create the Neon database and copy the **pooled** and **direct** strings (section 1).
+2. Vercel → **Add New → Project** → import the GitHub repo.
+   - **Root Directory**: leave empty (the repo root, where `vercel.json` is).
+   - **Framework Preset**: *Other*. Build, install and output settings come from `vercel.json`; leave the overrides off.
+3. **Environment Variables** (tick *Production*; see the preview note below):
+
+   | Key | Value |
+   |---|---|
+   | `DATABASE_URL` | Neon **pooled** string (`-pooler` host, `?sslmode=require`) |
+   | `DIRECT_URL` | Neon **direct** string (used by `prisma migrate deploy` during production builds) |
+   | `JWT_SECRET` | a long random string: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+   | `JWT_EXPIRES_IN` | `8h` |
+   | `NODE_ENV` | `production` |
+   | `CLIENT_URL` | the site URL, e.g. `https://smart-tea.vercel.app` (only used for CORS; same-origin requests don't need it) |
+
+   Do **not** set `VITE_API_URL`: a production build calls `/api/v1` on its own domain.
+4. **Deploy.** Production builds run `prisma migrate deploy` first (through `DIRECT_URL`), so the tables are created on the
+   first deploy and new migrations apply on later ones. Preview builds skip migrations.
+5. **Function region**: Settings → **Functions** → *Function Region*: pick the region closest to your Neon database (e.g.
+   *Singapore, sin1* for Neon *AWS Singapore*). Every API call makes several database queries, so a far-away region is slow.
+6. **Seed once** (wipes every table and loads the demo data), from your own machine with the Neon strings in `server/.env`
+   and `NODE_ENV=development` there: `cd server && npm ci && npm run seed`.
+7. Smoke test (section 4) using the Vercel URL for both the API and the client: `https://<site>/api/health`.
+
+Notes:
+- **Preview deployments** (every pull request) get their own URL. Without the database variables in the *Preview*
+  environment, their API answers 503 while the pages still load. To test previews end to end, create a Neon branch and
+  add its strings to *Preview* only. Never point previews at the production database.
+- **Limits**: each API request may run for at most 30 s (`maxDuration` in `vercel.json`). The first request after a quiet
+  period takes about a second longer while the function starts and Neon wakes up.
+- The login rate limit is kept in memory, so on Vercel it counts per function instance rather than for the whole site.
+- `DB_POOL_SIZE` (optional, default 5) sets the connections per function instance. Neon's pooler handles the rest.
 
 ## 1. PostgreSQL on Neon
 1. Sign in at [neon.tech](https://neon.tech) → **New project**. Choose **PostgreSQL 17** (CI, Docker and the
@@ -22,7 +66,7 @@ Architecture: **Neon** (serverless PostgreSQL, free plan) ← **Render** web ser
 
 The free plan suspends the database after a few idle minutes. The first query afterwards takes about a second while it wakes up.
 
-## 2. API on Render
+## 2. API on Render (setup B)
 New → **Web Service** → connect the GitHub repo.
 
 | Setting | Value |
@@ -60,7 +104,7 @@ The seed **wipes every table** and loads the demo data. It refuses to run with `
 *Free-tier note:* the service sleeps after about 15 minutes of inactivity, and the first request afterwards takes about 30–50 s.
 Open the API URL a minute before the demo.
 
-## 3. Client on Vercel (or Netlify)
+## 3. Client on Vercel or Netlify (setup B)
 | Setting | Vercel | Netlify |
 |---|---|---|
 | Root / base directory | `client` | `client` |
