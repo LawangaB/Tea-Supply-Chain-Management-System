@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm ci --prefix client && npm ci --prefix server",
+  "installCommand": "npm ci --include=dev --prefix client && npm ci --include=dev --prefix server",
   "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run db:deploy --prefix server; fi && npm run build --prefix client",
   "outputDirectory": "client/dist",
   "functions": {
