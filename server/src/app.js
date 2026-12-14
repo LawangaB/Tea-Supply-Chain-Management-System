@@ -23,7 +23,7 @@ const API = '/api/v1';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 1); // Render / reverse proxies: needed for secure cookies + rate limit IPs
+  app.set('trust proxy', 1); // Vercel / Render / reverse proxies: needed for secure cookies + rate limit IPs
   app.use(helmet());
   app.use(cors({ origin: env.clientUrl, credentials: true }));
   app.use(express.json({ limit: '100kb' }));

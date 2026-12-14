@@ -1,7 +1,11 @@
 import axios from 'axios';
 
+// Production builds default to the same origin (/api/v1): on Vercel the API is served from the same domain,
+// so the session cookie is first-party (works in Safari). Set VITE_API_URL to use an API on another domain.
+const defaultApiUrl = import.meta.env.DEV ? 'http://localhost:5000/api/v1' : '/api/v1';
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1',
+  baseURL: import.meta.env.VITE_API_URL || defaultApiUrl,
   withCredentials: true, // send the httpOnly session cookie
   timeout: 20000,
 });
